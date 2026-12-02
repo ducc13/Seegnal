@@ -3,7 +3,7 @@
 This file records the engineering, mathematical, and pedagogical conventions for **seegnal** so all future sessions and contributors stay consistent.
 
 ## Tech Stack & Architecture
-- **Frontend:** React + TypeScript + Vite (`base: '/seegnal/'` in `vite.config.ts`), `HashRouter` for GitHub Pages compatibility.
+- **Frontend:** React + TypeScript + Vite (`base: '/Seegnal/'` in `vite.config.ts`), `HashRouter` for GitHub Pages compatibility.
 - **Math & Plotting:** `mathjs` (restricted sandbox), `katex` (equations), lazy-loaded `plotly.js-dist-min` (static zoomable plots), `vitest` (unit tests).
 - **Shared Signal Model:** Every module must consume and emit `SignalDefinition` / `EvaluatedSignal` from `src/core/signal/types.ts` and `SignalContext`. Signals created in the Playground must be sendable to other modules.
 

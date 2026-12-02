@@ -4,7 +4,7 @@
 
 An open-source, 100% client-side interactive **Signals & Systems** learning lab built to help students build intuition—not just memorize formulas. Type your own continuous-time or discrete-time signal, tweak parameters with live sliders, and see what happens and **why**.
 
-- **Live site:** `https://ducc13.github.io/seegnal/` _(available once GitHub Pages deploys)_
+- **Live site:** https://ducc13.github.io/Seegnal/
 - **License:** MIT
 
 ## Features (Milestone 1)
