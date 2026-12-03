@@ -1,0 +1,107 @@
+:root {
+  /* Typography roles */
+  --font-serif: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Hanken Grotesk', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-hand: 'Caveat', cursive;
+
+  /* Motion (explanatory only, snappy easing) */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  /* Crisp notebook geometry (2-4px corners) */
+  --r-sm: 2px;
+  --r-md: 3px;
+  --r-lg: 4px;
+
+  /* Graph paper grid scale */
+  --grid-cell: 20px;
+  --grid-major-cell: 100px;
+
+  /* Layout metrics */
+  --nav-h: 64px;
+  --wrap-max: 1180px;
+  --lab-max: 1420px;
+}
+
+/* Light mode (default): warm off-white graph paper & blue-black ink */
+[data-theme='light'],
+:root {
+  color-scheme: light;
+
+  /* Paper & surfaces */
+  --paper: #f4efe3;
+  --paper-card: #faf6ec;
+  --paper-inset: #ede6d6;
+
+  /* Graph paper grid (pale blue-green minor, darker major every 5 cells) */
+  --grid-minor: #cfdcd9;
+  --grid-major: #b2c6c2;
+
+  /* Ink & borders */
+  --ink: #1f2430;
+  --ink-secondary: #434c5e;
+  --ink-muted: #525c70;
+  --border-hairline: #c5beb0;
+  --border-strong: #878d99;
+
+  /* Three fixed pen colours */
+  /* 1. Input signal pen: deep ink blue */
+  --pen-input: #1d4e89;
+  --pen-input-hover: #163c6b;
+  --pen-input-on: #faf6ec;
+  --pen-input-wash: rgba(29, 78, 137, 0.08);
+
+  /* 2. Output / spectrum / impulse pen: vermilion */
+  --pen-output: #c8452b;
+  --pen-output-text: #962814;
+  --pen-output-wash: rgba(200, 69, 43, 0.09);
+
+  /* 3. Highlight pen: translucent yellow highlighter */
+  --pen-highlight: rgba(242, 212, 92, 0.38);
+  --pen-highlight-solid: #f2d45c;
+  --pen-highlight-border: #c5a427;
+
+  /* Semantic aliases */
+  --ref-curve: #4a5568;
+  --success-text: #1b6535;
+  --scrollbar-thumb: #bfb8a8;
+}
+
+/* Designed "night" notebook mode: warm dark charcoal paper & cream ink */
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Charcoal paper & surfaces */
+  --paper: #1d1b18;
+  --paper-card: #25221e;
+  --paper-inset: #171512;
+
+  /* Faint warm graph grid */
+  --grid-minor: #2c2924;
+  --grid-major: #3a362f;
+
+  /* Cream ink & ruled borders */
+  --ink: #f2ece0;
+  --ink-secondary: #c9c1b2;
+  --ink-muted: #a69e8e;
+  --border-hairline: #3e3932;
+  --border-strong: #6b6357;
+
+  /* Lightened three pen colours for dark paper contrast */
+  --pen-input: #73adeb;
+  --pen-input-hover: #90bff2;
+  --pen-input-on: #161920;
+  --pen-input-wash: rgba(115, 173, 235, 0.14);
+
+  --pen-output: #ed7d64;
+  --pen-output-text: #f18d77;
+  --pen-output-wash: rgba(237, 125, 100, 0.13);
+
+  --pen-highlight: rgba(242, 212, 92, 0.22);
+  --pen-highlight-solid: #e8c94f;
+  --pen-highlight-border: #b89b34;
+
+  --ref-curve: #b8b0a0;
+  --success-text: #6fd18e;
+  --scrollbar-thumb: #454038;
+}

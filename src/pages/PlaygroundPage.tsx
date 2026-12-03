@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, Check, Copy, Plus, Send, Sliders, Trash2 } from 'lucide-react';
+import { MarginNote } from '../components/MarginNote';
 import { SignalPlot } from '../components/SignalPlot';
 import { TeachingPanel } from '../components/TeachingPanel';
 import { useSignalContext } from '../context/SignalContext';
@@ -141,15 +142,15 @@ export function PlaygroundPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.5rem' }}>
-        <h1 style={{ margin: 0, fontSize: '1.65rem', fontWeight: 600 }}>Signal Playground</h1>
-        <span style={{ fontSize: '0.95rem', color: 'var(--text-secondary)' }}>
-          Type any continuous or discrete expression, adjust parameters live, and inspect the result.
+        <h1 style={{ margin: 0, fontSize: '1.75rem', fontWeight: 600 }}>Signal Playground</h1>
+        <span style={{ fontSize: '0.98rem', color: 'var(--ink-secondary)' }}>
+          Type any continuous or discrete expression, adjust parameters live, and inspect the waveform on graph paper.
         </span>
       </div>
 
       {/* Top Toolbar: Presets + Share */}
       <div
-        className="card"
+        className="notebook-sheet"
         style={{
           display: 'flex',
           flexWrap: 'wrap',
@@ -160,7 +161,7 @@ export function PlaygroundPage() {
         }}
       >
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
-          <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-muted)', marginRight: '0.2rem' }}>
+          <span className="ui-sans" style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--ink-muted)', marginRight: '0.2rem' }}>
             Presets:
           </span>
           {SIGNAL_PRESETS.map((preset) => {
@@ -171,9 +172,9 @@ export function PlaygroundPage() {
                 type="button"
                 className="btn btn-sm"
                 style={{
-                  background: isSelected ? 'var(--accent-soft)' : undefined,
-                  borderColor: isSelected ? 'var(--accent)' : undefined,
-                  color: isSelected ? 'var(--accent)' : undefined,
+                  background: isSelected ? 'var(--pen-input-wash)' : undefined,
+                  borderColor: isSelected ? 'var(--pen-input)' : undefined,
+                  color: isSelected ? 'var(--pen-input)' : undefined,
                 }}
                 onClick={() => setActiveSignal(structuredClone(preset))}
               >
@@ -193,9 +194,9 @@ export function PlaygroundPage() {
         {/* Controls Column */}
         <div className="lab-controls-col">
           {/* Expression & Domain */}
-          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+          <section className="notebook-sheet" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-              <h2 style={{ margin: 0, fontSize: '1.125rem', fontWeight: 600 }}>Signal Expression</h2>
+              <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 600 }}>Signal Expression</h2>
               <div
                 role="group"
                 aria-label="Signal domain"
@@ -212,8 +213,8 @@ export function PlaygroundPage() {
                   style={{
                     border: 'none',
                     borderRadius: 0,
-                    background: activeSignal.domain === 'ct' ? 'var(--accent-soft)' : 'transparent',
-                    color: activeSignal.domain === 'ct' ? 'var(--accent)' : 'var(--text-secondary)',
+                    background: activeSignal.domain === 'ct' ? 'var(--pen-input-wash)' : 'transparent',
+                    color: activeSignal.domain === 'ct' ? 'var(--pen-input)' : 'var(--ink-secondary)',
                   }}
                   onClick={() => handleDomainChange('ct')}
                 >
@@ -225,8 +226,8 @@ export function PlaygroundPage() {
                   style={{
                     border: 'none',
                     borderRadius: 0,
-                    background: activeSignal.domain === 'dt' ? 'var(--accent-soft)' : 'transparent',
-                    color: activeSignal.domain === 'dt' ? 'var(--accent)' : 'var(--text-secondary)',
+                    background: activeSignal.domain === 'dt' ? 'var(--pen-input-wash)' : 'transparent',
+                    color: activeSignal.domain === 'dt' ? 'var(--pen-input)' : 'var(--ink-secondary)',
                   }}
                   onClick={() => handleDomainChange('dt')}
                 >
@@ -236,11 +237,11 @@ export function PlaygroundPage() {
             </div>
 
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '0.35rem' }}>
-                <label htmlFor="signal-expr-input" style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+              <div className="ui-sans" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '0.35rem' }}>
+                <label htmlFor="signal-expr-input" style={{ fontSize: '0.9rem', color: 'var(--ink-secondary)', fontWeight: 500 }}>
                   {activeSignal.domain === 'ct' ? 'x(t) =' : 'x[n] ='}
                 </label>
-                <span className="mono tabular" style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                <span className="mono tabular" style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
                   {activeSignal.expression.length}/{MAX_EXPR_LENGTH}
                 </span>
               </div>
@@ -262,7 +263,7 @@ export function PlaygroundPage() {
                   key={chip}
                   type="button"
                   className="btn btn-sm mono"
-                  style={{ fontSize: '0.8rem', padding: '0.25rem 0.55rem' }}
+                  style={{ fontSize: '0.82rem', padding: '0.25rem 0.55rem' }}
                   onClick={() =>
                     updateSignal(
                       {
@@ -278,15 +279,18 @@ export function PlaygroundPage() {
               ))}
             </div>
 
+            <MarginNote text="type any formula — try u(t), sinc(t), or t<0 ? 0 : exp(-t)" direction="up-left" />
+
             {evaluated.error && (
               <div
                 role="alert"
+                className="ui-sans"
                 style={{
                   padding: '0.7rem 0.85rem',
                   borderRadius: 'var(--r-sm)',
-                  background: 'var(--error-bg)',
-                  border: '1px solid var(--error-border)',
-                  color: 'var(--error-text)',
+                  background: 'var(--pen-output-wash)',
+                  border: '1px solid var(--pen-output)',
+                  color: 'var(--pen-output-text)',
                   fontSize: '0.92rem',
                   lineHeight: 1.5,
                   overflowWrap: 'anywhere',
@@ -302,12 +306,13 @@ export function PlaygroundPage() {
             {evaluated.warnings.map((w, idx) => (
               <div
                 key={idx}
+                className="ui-sans"
                 style={{
                   padding: '0.6rem 0.8rem',
                   borderRadius: 'var(--r-sm)',
-                  background: 'var(--warning-bg)',
-                  border: '1px solid var(--warning-border)',
-                  color: 'var(--warning-text)',
+                  background: 'var(--pen-highlight)',
+                  border: '1px solid var(--pen-highlight-border)',
+                  color: 'var(--ink)',
                   fontSize: '0.88rem',
                   lineHeight: 1.45,
                 }}
@@ -318,15 +323,15 @@ export function PlaygroundPage() {
           </section>
 
           {/* Range & Resolution */}
-          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 600 }}>
+          <section className="notebook-sheet" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            <h2 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 600 }}>
               {activeSignal.domain === 'ct' ? 'Time Range & Resolution' : 'Discrete Index Range'}
             </h2>
 
             {activeSignal.domain === 'ct' ? (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.6rem' }}>
+              <div className="ui-sans" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.6rem' }}>
                 <div>
-                  <label htmlFor="t-min" style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.2rem' }}>
+                  <label htmlFor="t-min" style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)', display: 'block', marginBottom: '0.2rem' }}>
                     t min
                   </label>
                   <input
@@ -338,7 +343,7 @@ export function PlaygroundPage() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="t-max" style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.2rem' }}>
+                  <label htmlFor="t-max" style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)', display: 'block', marginBottom: '0.2rem' }}>
                     t max
                   </label>
                   <input
@@ -350,7 +355,7 @@ export function PlaygroundPage() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="num-samples" style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.2rem' }}>
+                  <label htmlFor="num-samples" style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)', display: 'block', marginBottom: '0.2rem' }}>
                     Points (≤{MAX_SAMPLES.toLocaleString()})
                   </label>
                   <input
@@ -366,9 +371,9 @@ export function PlaygroundPage() {
                 </div>
               </div>
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.6rem' }}>
+              <div className="ui-sans" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.6rem' }}>
                 <div>
-                  <label htmlFor="n-min" style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.2rem' }}>
+                  <label htmlFor="n-min" style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)', display: 'block', marginBottom: '0.2rem' }}>
                     n min
                   </label>
                   <input
@@ -381,7 +386,7 @@ export function PlaygroundPage() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="n-max" style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.2rem' }}>
+                  <label htmlFor="n-max" style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)', display: 'block', marginBottom: '0.2rem' }}>
                     n max
                   </label>
                   <input
@@ -398,27 +403,27 @@ export function PlaygroundPage() {
           </section>
 
           {/* Parameter Sliders */}
-          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <section className="notebook-sheet" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-              <Sliders size={16} style={{ color: 'var(--accent)' }} aria-hidden="true" />
-              <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 600 }}>Parameter Sliders</h2>
+              <Sliders size={16} style={{ color: 'var(--pen-input)' }} aria-hidden="true" />
+              <h2 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 600 }}>Parameter Sliders</h2>
             </div>
 
             {activeSignal.params.length === 0 && (
-              <p style={{ margin: 0, fontSize: '0.92rem', color: 'var(--text-muted)' }}>
+              <p style={{ margin: 0, fontSize: '0.94rem', color: 'var(--ink-muted)' }}>
                 No parameters defined. Add a symbol (like <code className="mono">a</code> or <code className="mono">f</code>) below to scrub it live.
               </p>
             )}
 
             {activeSignal.params.map((p) => (
-              <div key={p.name} style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+              <div key={p.name} className="ui-sans" style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
                   <label htmlFor={`param-${p.name}`} style={{ fontSize: '0.92rem', minWidth: 0, overflowWrap: 'anywhere' }}>
                     <strong className="mono">{p.name}</strong>
                     {p.label && p.label !== p.name ? ` — ${p.label}` : ''}
                   </label>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
-                    <span className="mono tabular" style={{ color: 'var(--accent)', fontWeight: 600 }}>
+                    <span className="mono tabular" style={{ color: 'var(--pen-input)', fontWeight: 600 }}>
                       {p.value}
                     </span>
                     <button
@@ -440,7 +445,7 @@ export function PlaygroundPage() {
                   step={p.step}
                   value={p.value}
                   onChange={(e) => handleParamValueChange(p.name, Number(e.target.value))}
-                  style={{ width: '100%', accentColor: 'var(--accent)', minHeight: '26px', cursor: 'pointer' }}
+                  style={{ width: '100%', accentColor: 'var(--pen-input)', minHeight: '26px', cursor: 'pointer' }}
                 />
               </div>
             ))}
@@ -476,31 +481,31 @@ export function PlaygroundPage() {
           </section>
 
           {/* Transform & Combine */}
-          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-            <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 600 }}>Transform &amp; Combine</h2>
+          <section className="notebook-sheet" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+            <h2 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 600 }}>Transform &amp; Combine</h2>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.5rem' }}>
+            <div className="ui-sans" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.5rem' }}>
               <div>
-                <label htmlFor="tf-amp" style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.2rem' }}>
+                <label htmlFor="tf-amp" style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)', display: 'block', marginBottom: '0.2rem' }}>
                   Amp A
                 </label>
                 <input id="tf-amp" className="input mono tabular" value={tfAmp} onChange={(e) => setTfAmp(e.target.value)} />
               </div>
               <div>
-                <label htmlFor="tf-scale" style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.2rem' }}>
+                <label htmlFor="tf-scale" style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)', display: 'block', marginBottom: '0.2rem' }}>
                   Scale a
                 </label>
                 <input id="tf-scale" className="input mono tabular" value={tfScale} onChange={(e) => setTfScale(e.target.value)} />
               </div>
               <div>
-                <label htmlFor="tf-shift" style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.2rem' }}>
+                <label htmlFor="tf-shift" style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)', display: 'block', marginBottom: '0.2rem' }}>
                   Shift t₀
                 </label>
                 <input id="tf-shift" className="input mono tabular" value={tfShift} onChange={(e) => setTfShift(e.target.value)} />
               </div>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <div className="ui-sans" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.92rem', cursor: 'pointer', minHeight: '36px' }}>
                 <input
                   type="checkbox"
@@ -514,7 +519,7 @@ export function PlaygroundPage() {
               </button>
             </div>
 
-            <hr style={{ border: 'none', borderTop: '1px solid var(--border-subtle)', margin: '0.1rem 0' }} />
+            <hr style={{ border: 'none', borderTop: '1px solid var(--border-hairline)', margin: '0.1rem 0' }} />
 
             <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap' }}>
               <select
@@ -552,7 +557,7 @@ export function PlaygroundPage() {
 
           {/* Cross-module handoff bar */}
           <div
-            className="card"
+            className="notebook-sheet ui-sans"
             style={{
               display: 'flex',
               flexWrap: 'wrap',
@@ -562,8 +567,8 @@ export function PlaygroundPage() {
               padding: '0.8rem 1rem',
             }}
           >
-            <span style={{ fontSize: '0.92rem', color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
-              <Send size={15} style={{ color: 'var(--accent)', flexShrink: 0 }} aria-hidden="true" />
+            <span style={{ fontSize: '0.92rem', color: 'var(--ink-secondary)', display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+              <Send size={15} style={{ color: 'var(--pen-output-text)', flexShrink: 0 }} aria-hidden="true" />
               Send this signal to another module:
             </span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>

@@ -1,6 +1,6 @@
 # Seegnal
 
-> **See your signals.**
+> **See your signals!**
 
 An open-source, 100% client-side interactive **Signals & Systems** learning lab built to help students build intuition—not just memorize formulas. Type your own continuous-time or discrete-time signal, tweak parameters with live sliders, and see what happens and **why**.
 

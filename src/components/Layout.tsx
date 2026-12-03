@@ -76,17 +76,16 @@ export const SYLLABUS_MODULES: SyllabusModule[] = [
   },
 ];
 
-function SeegnalMark() {
+function HandDrawnSineMark() {
   return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <rect x="1.5" y="1.5" width="21" height="21" rx="5" stroke="currentColor" strokeOpacity="0.24" strokeWidth="1.5" />
+    <svg width="26" height="22" viewBox="0 0 26 22" fill="none" aria-hidden="true">
       <path
-        d="M4 12h3l2.2-5.5L12 17.5l2.8-9L17 12h3"
-        stroke="var(--accent)"
+        d="M2 11 C5.5 2.5, 9.5 2.5, 13 11 C16.5 19.5, 20.5 19.5, 24 11"
+        stroke="var(--pen-input)"
         strokeWidth="2"
         strokeLinecap="round"
-        strokeLinejoin="round"
       />
+      <line x1="1" y1="11" x2="25" y2="11" stroke="var(--ink)" strokeOpacity="0.28" strokeWidth="1" />
     </svg>
   );
 }
@@ -105,41 +104,31 @@ export function Layout({ children }: { children: ReactNode }) {
       <header className="topbar">
         <div className={`topbar-inner${isLabRoute ? ' lab-wide' : ''}`}>
           <NavLink to="/" className="brand" aria-label="Seegnal home">
-            <SeegnalMark />
-            <span className="brand-name">
-              See<span>gnal</span>
-            </span>
+            <HandDrawnSineMark />
+            <span className="brand-name">Seegnal</span>
           </NavLink>
 
           <nav className="top-nav-links" aria-label="Primary navigation">
             <NavLink to="/" end className={({ isActive }) => `top-nav-link${isActive ? ' active' : ''}`}>
               Home
             </NavLink>
-            <NavLink
-              to="/lab"
-              className={() => `top-nav-link${isLabRoute ? ' active' : ''}`}
-            >
+            <NavLink to="/lab" className={() => `top-nav-link${isLabRoute ? ' active' : ''}`}>
               Lab
             </NavLink>
-            <a
-              href={GITHUB_REPO_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="top-nav-link"
-            >
+            <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer" className="top-nav-link">
               <span>GitHub</span>
               <ExternalLink size={14} aria-hidden="true" />
             </a>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={toggleTheme}
-                aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-                style={{ marginLeft: '0.2rem' }}
-              >
-                {theme === 'dark' ? <Sun size={15} aria-hidden="true" /> : <Moon size={15} aria-hidden="true" />}
-                <span className="theme-label">{theme === 'dark' ? 'Light' : 'Dark'}</span>
-              </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={toggleTheme}
+              aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
+              style={{ marginLeft: '0.2rem' }}
+            >
+              {theme === 'light' ? <Moon size={15} aria-hidden="true" /> : <Sun size={15} aria-hidden="true" />}
+              <span className="theme-label">{theme === 'light' ? 'Dark' : 'Light'}</span>
+            </button>
           </nav>
         </div>
       </header>
@@ -162,14 +151,14 @@ export function Layout({ children }: { children: ReactNode }) {
         </nav>
       )}
 
-      <main id="main-content" className={isLabRoute ? 'lab-main' : 'home-page'}>
+      <main id="main-content" className={isLabRoute ? 'lab-main' : undefined}>
         {children}
       </main>
 
       <footer className="site-footer">
         <div className={`site-footer-inner${isLabRoute ? ' lab-wide' : ''}`}>
           <span>
-            <strong>Seegnal</strong> — See your signals. · 100% client-side, no accounts, no <code className="mono">eval()</code>
+            <strong>Seegnal</strong> — See your signals! · 100% client-side, no accounts, no <code className="mono">eval()</code>
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', flexWrap: 'wrap' }}>
             <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer" className="text-link">

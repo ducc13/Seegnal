@@ -1,77 +1,89 @@
 ---
 name: Seegnal
-description: "See your signals. Calm, precise, oscilloscope-inspired design system for an interactive Signals & Systems lab."
+description: "See your signals! Graph paper / lab notebook design system for an interactive Signals & Systems playground."
 colors:
-  bg-dark: "#0a0e14"
-  surface-dark: "#111722"
-  surface-elevated-dark: "#172030"
-  ink-dark: "#edf2f7"
-  muted-dark: "#9ba8b8"
-  bg-light: "#f6f7f9"
-  surface-light: "#ffffff"
-  surface-elevated-light: "#eceff4"
-  ink-light: "#0f172a"
-  muted-light: "#475569"
-  signal-cyan: "#38bdf8"
-  signal-cyan-lightmode: "#0284c7"
-  impulse-amber: "#f59e0b"
-  harmonic-emerald: "#34d399"
-  error-coral: "#f87171"
+  paper-light: "#f4efe3"
+  paper-card-light: "#faf6ec"
+  grid-minor-light: "#cfdcd9"
+  grid-major-light: "#b2c6c2"
+  ink-light: "#1f2430"
+  ink-secondary-light: "#434c5e"
+  pen-input-light: "#1d4e89"
+  pen-output-light: "#c8452b"
+  pen-highlight-solid: "#f2d45c"
+  paper-dark: "#1d1b18"
+  paper-card-dark: "#25221e"
+  grid-minor-dark: "#2c2924"
+  grid-major-dark: "#3a362f"
+  ink-dark: "#f2ece0"
+  ink-secondary-dark: "#c9c1b2"
+  pen-input-dark: "#73adeb"
+  pen-output-dark: "#ed7d64"
 typography:
   display:
-    fontFamily: "Spline Sans, system-ui, sans-serif"
-    fontSize: "3.25rem"
+    fontFamily: "Source Serif 4, Georgia, serif"
+    fontSize: "3.5rem"
     fontWeight: 600
-    lineHeight: 1.05
+    lineHeight: 1.04
     letterSpacing: "-0.03em"
   headline:
-    fontFamily: "Spline Sans, system-ui, sans-serif"
+    fontFamily: "Source Serif 4, Georgia, serif"
     fontSize: "2rem"
     fontWeight: 600
-    lineHeight: 1.15
+    lineHeight: 1.18
     letterSpacing: "-0.02em"
   title:
-    fontFamily: "Spline Sans, system-ui, sans-serif"
-    fontSize: "1.125rem"
+    fontFamily: "Source Serif 4, Georgia, serif"
+    fontSize: "1.15rem"
     fontWeight: 600
     lineHeight: 1.3
     letterSpacing: "-0.01em"
   body:
-    fontFamily: "Source Sans 3, system-ui, sans-serif"
+    fontFamily: "Source Serif 4, Georgia, serif"
     fontSize: "1rem"
     fontWeight: 400
-    lineHeight: 1.6
+    lineHeight: 1.65
+    letterSpacing: "0em"
+  ui:
+    fontFamily: "Hanken Grotesk, system-ui, sans-serif"
+    fontSize: "0.95rem"
+    fontWeight: 500
+    lineHeight: 1.4
     letterSpacing: "0em"
   mono:
     fontFamily: "JetBrains Mono, ui-monospace, monospace"
-    fontSize: "0.9rem"
+    fontSize: "0.95rem"
     fontWeight: 500
     lineHeight: 1.45
     letterSpacing: "0em"
+  hand:
+    fontFamily: "Caveat, cursive"
+    fontSize: "1.28rem"
+    fontWeight: 500
+    lineHeight: 1.18
+    letterSpacing: "0em"
 rounded:
-  sm: "6px"
-  md: "10px"
-  lg: "14px"
-  pill: "999px"
+  sm: "2px"
+  md: "3px"
+  lg: "4px"
 spacing:
   xs: "4px"
   sm: "8px"
   md: "16px"
   lg: "24px"
   xl: "48px"
-  section: "80px"
 components:
   button-primary:
-    backgroundColor: "{colors.signal-cyan}"
-    textColor: "{colors.bg-dark}"
+    backgroundColor: "{colors.pen-input-light}"
+    textColor: "{colors.paper-card-light}"
     rounded: "{rounded.sm}"
-    padding: "10px 20px"
+    padding: "8px 15px"
     height: "44px"
   button-secondary:
-    backgroundColor: "{colors.surface-elevated-dark}"
-    textColor: "{colors.ink-dark}"
+    backgroundColor: "{colors.paper-card-light}"
+    textColor: "{colors.ink-light}"
     rounded: "{rounded.sm}"
-    padding: "10px 16px"
+    padding: "8px 15px"
     height: "44px"
 ---
 
@@ -79,64 +91,42 @@ components:
 
 ## Overview
 
-**Creative North Star: "The Calibrated Lab Instrument"**
+**Creative North Star: "The Graph-Paper Lab Notebook"**
 
-Seegnal treats the waveform itself as the primary visual material. Instead of decorative gradients, generic dashboard chrome, or stock imagery, every surface is structured like a precision oscilloscope paired with a clean lab notebook: quiet neutral fields (90%+ of the viewport) let live signal traces, harmonic sliders, KaTeX derivations, and symbolic impulses hold total visual clarity.
+Seegnal looks and feels like a student's well-kept engineering notebook rather than a dark-mode software dashboard. Light warm cream graph paper (`#F4EFE3`) is the default, paired with a designed warm-charcoal "night" notebook mode (`#1D1B18`), pale square grid lines generated with CSS repeating gradients, blue-black ink (`#1F2430`), and three fixed pen colours used consistently across every plot, legend, equation, and action.
 
-- **Mood:** Calm, precise, curious.
-- **Confirmed Rejections:** No violet/neon-purple glow tropes, no fake stats or testimonials, no decorative blobs, no `100vh` mobile overflow, no unrequested stock photography.
+- **Mood:** Calm, studious, tactile, precise.
+- **Confirmed Rejections:** No cyan/navy palette, no pure white (`#FFFFFF`) paper, no glows, no soft drop shadows, no glass blur, no gradient text, no decorative wave backdrops, and no entrance fade-ups.
 
-**Key Characteristics:**
-- Dark oscilloscope slate default (`#0A0E14`) with a calibrated paper-white light mode (`#F6F7F9`).
-- Single primary signal accent (`#38BDF8` dark / `#0284C7` light) reserved for active waveform traces, primary actions, and focus rings; amber (`#F59E0B`) reserved for Dirac impulses `δ(t)` and warnings.
-- Live signal plots replace static illustrations on both the homepage and the lab.
+## Colors (Single Tokens Source: `src/styles/tokens.css`)
 
-## Colors
+All color variables live in `src/styles/tokens.css`.
 
-Neutral, glare-free instrument surfaces carry 90%+ of each screen so mathematical curves and discontinuities stay immediately legible.
-
-### Primary
-- **Signal Cyan** (`#38BDF8` dark / `#0284C7` light): Active continuous/discrete waveform traces, primary CTA ("Open the lab"), active navigation states, and focus rings.
-
-### Secondary
-- **Impulse Amber** (`#F59E0B` dark / `#D97706` light): Symbolic Dirac `δ(t)` arrows, quadrature/phase secondary plots, and mathematical warnings.
-- **Harmonic Emerald** (`#34D399` dark / `#059669` light): Validated state confirmations (e.g., copied share link).
-
-### Neutrals
-- **Oscilloscope Slate / Lab Paper** (`#0A0E14` dark / `#F6F7F9` light): Page background.
-- **Instrument Panel** (`#111722` dark / `#FFFFFF` light): Card and plot surfaces separated by crisp 1px hairlines (`#1F2937` / `#E2E8F0`).
+- **Paper & Grid (Light default):** Warm cream `#F4EFE3` (`--paper`), ruled with `#CFDCD9` minor 20px cells and `#B2C6C2` major lines every 5 cells (100px). Notebook sheets use `#FAF6EC` (`--paper-card`).
+- **Night Notebook (Dark mode):** Warm charcoal `#1D1B18` (`--paper`), faint `#2C2924` / `#3A362F` grid, cream ink `#F2ECE0`, and lightened pen colors—never mechanically inverted and never navy.
+- **Fixed Three-Pen Meaning:**
+  1. **Input Signal Pen (`--pen-input`):** Deep ink blue (`#1D4E89` light / `#73ADEB` dark) for primary CTAs, `x(t)` / `x[n]` / `Re{x}` / `|x|` curves, active nav states, and `WHY:` callouts.
+  2. **Output / Impulse Pen (`--pen-output`):** Vermilion (`#C8452B` light / `#ED7D64` dark; `#B3351D` / `#F18D77` for small text) for `Im{x}`, `∠Phase`, Dirac `δ(t)` impulse arrows, handwritten margin notes, and syntax errors.
+  3. **Highlighter Pen (`--pen-highlight`):** Translucent yellow `#F2D45C` (`rgba(242, 212, 92, 0.38)` light / `0.22` dark) used sparingly for *"look here"* highlights (`What to notice`, `sinc(0) = 1`, `Live now` / `Coming soon` tags).
 
 ## Typography
 
-- **Display & Headings:** `Spline Sans` — geometric clarity with clean technical proportions.
-- **Prose & Explanations:** `Source Sans 3` at `16px+` (`1rem`) for comfortable reading on phones and laptops.
-- **Expressions, Axes & Numbers:** `JetBrains Mono` with `tabular-nums` so slider changes never cause layout jitter.
-- **Mathematical Equations:** `KaTeX` for exact textbook notation.
+- **Textbook Serif (`Source Serif 4`):** Display wordmark, headings, figure captions, and prose explanations.
+- **Instrument UI Sans (`Hanken Grotesk`):** Compact control labels, buttons, tabs, and legends.
+- **Monospace (`JetBrains Mono`, `tabular-nums`):** Expression inputs, axis tick values, and live numeric readouts.
+- **Handwriting (`Caveat`):** Reserved **strictly** for short margin notes (`MarginNote.tsx`, a few words each) with hand-drawn SVG arrows—never for body copy.
+- **KaTeX:** Mathematical formulas.
+- **Wordmark:** Plain `Seegnal` in single-color `Source Serif 4` next to a small hand-drawn sine mark.
 
-## Layout
+## Layout & Shapes
 
-- **Homepage (`#/`):** Centered editorial container (`max-width: 1200px`), generous vertical rhythm (`80px` desktop / `48px` mobile section spacing), equal left/right margins, real live harmonic-synthesis widget alongside the hero.
-- **Lab (`#/lab`):** Asymmetric two-column instrument layout (`minmax(340px, 420px)` controls rail + `minmax(0, 1fr)` live plot & teaching stack) collapsing cleanly to single-column plot-first/controls flow on `< 980px` screens.
-- **Mobile safety:** `100svh` for hero, `100dvh` / `env(safe-area-inset-*)` for lab shells, `>= 16px` inputs on coarse pointers.
-
-## Elevation & Depth
-
-Flat tonal layering with crisp 1px structural hairlines rather than heavy drop shadows. Depth comes from surface contrast (`#0A0E14` -> `#111722` -> `#172030`) and subtle hairline borders.
-
-## Shapes
-
-- Sharp-soft instrument corners: `6px` inputs/buttons, `10px` control cards, `14px` featured live-demo frame, `999px` status badges ("coming soon").
-
-## Components
-
-- **Buttons:** `44px` minimum height, `touch-action: manipulation`, subtle `scale(0.97)` press response (`100ms cubic-bezier(0.23, 1, 0.32, 1)`), hover gated behind `@media (hover: hover) and (pointer: fine)`.
-- **Sliders:** Native range inputs paired with `tabular-nums` numeric readouts for zero-jitter scrubbing.
-- **Plots:** Lazy-loaded Plotly.js with matching dark/light transparent canvas, crisp gridlines, `null` discontinuity breaks, and symbolic Dirac arrows.
+- Square/crisp notebook corners (`2px`–`4px`), `1px` hairline borders, transparent plot backgrounds over the CSS graph paper, real color-swatch / line-sample legends (never color names in prose), and captioned figures (`Fig. 1: ...`).
+- Mobile-first ergonomics: `100dvh`, `env(safe-area-inset-*)`, `16px` (`1rem`) inputs, `44px` touch targets, capability-gated `:hover`.
 
 ## Do's and Don'ts
 
-- **Do:** Keep `AGENTS.md` mathematical conventions visible, respect `prefers-reduced-motion`, and test worst-case inputs.
-- **Don't:** Add marketing fluff, violet glow gradients, `transition: all`, or `100vh` locks.
+- **Do:** Put all palette variables in `src/styles/tokens.css`, keep `AGENTS.md` math conventions explicit, respect `prefers-reduced-motion`, and test worst-case inputs.
+- **Don't:** Introduce cyan/navy, neon glows, soft shadows, glassmorphism, gradient text, entrance fade-ups, or `100vh` traps.
 
 ## Learned Taste & User Corrections
 
@@ -144,15 +134,18 @@ Flat tonal layering with crisp 1px structural hairlines rather than heavy drop s
   Why: keeps the product identity unified across every surface without mixing `seegnal` and `Seegnal`.
   <!-- 2026-12-04: "make it \"Seegnal\" and not \"seegnal\" everywhere please, and push and commit again please" -->
 
-- **Lab-instrument restraint over marketing/dashboard tropes: never add fake stats, fake testimonials, stock photography, or decorative gradients; use live `evaluateSignal` plots as visuals.**
-  Why: engineering students trust an honest, focused lab tool rather than invented proof or noisy dashboard chrome.
-  <!-- 2026-12-03: "Like a good lab instrument, not a corporate dashboard." / "No fake testimonials, fake statistics, stock photos, or invented user counts." -->
+- **Tagline is `"See your signals!"` (with an exclamation mark).**
+  Why: matches the user's explicit copy instruction.
+  <!-- 2026-12-04: "change \"See your signals.\" to \"See your signals!\"" -->
 
-- **Mobile-native and reduced-motion ergonomics are mandatory: always use `100dvh`/`100svh` (never `100vh`), `env(safe-area-inset-*)`, `1rem` (`16px`) inputs, `44px` touch targets on coarse pointers, capability-gated `:hover`, and static fallbacks under `prefers-reduced-motion`.**
+- **Graph-paper / lab notebook identity: light warm cream paper (`#F4EFE3`) is the default, dark mode is warm charcoal (`#1D1B18`, never navy), and three fixed pens (ink blue, vermilion, translucent yellow highlighter) govern all visuals with 2–4px corners and no glows/shadows/fade-ups.**
+  Why: makes the site feel like a student's well-kept lab notebook rather than a generic software screen.
+  <!-- 2026-12-04: "Apply a new visual identity to the whole site (homepage AND lab): a graph paper / lab notebook look, with LIGHT mode as the default and dark mode as a designed 'night' version." -->
+
+- **Mobile-native and reduced-motion ergonomics are mandatory: always use `100dvh`, `env(safe-area-inset-*)`, `1rem` (`16px`) inputs, `44px` touch targets on coarse pointers, capability-gated `:hover`, and static fallbacks under `prefers-reduced-motion`.**
   Why: students mostly use Seegnal on phones and laptops, where input zoom, sticky hover, and trapped `100vh` views break usability.
   <!-- 2026-12-03: "mostly on phones and laptops... safe areas, no 100vh bugs, inputs that don't zoom the page, good touch targets" -->
 
 - **`AGENTS.md` overrides visual skill rules whenever a conflict arises around mathematical conventions, expression security, or chart accessibility.**
   Why: mathematical correctness and accessible text/table alternatives take priority over visual minimalism.
   <!-- 2026-12-03: "If any skill's advice conflicts with AGENTS.md (conventions shown in the UI, correctness, accessibility), AGENTS.md wins." -->
-

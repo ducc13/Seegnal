@@ -3,6 +3,7 @@ import { Download, Table } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { splitAtDiscontinuities } from '../core/signal/evaluate';
 import type { EvaluatedSignal } from '../core/signal/types';
+import { MarginNote } from './MarginNote';
 
 type PlotlyInstance = (typeof import('plotly.js-dist-min'))['default'];
 
@@ -10,6 +11,12 @@ interface SignalPlotProps {
   evaluated: EvaluatedSignal;
   complexMode: 're-im' | 'mag-phase';
   onComplexModeChange: (mode: 're-im' | 'mag-phase') => void;
+}
+
+function readCssToken(name: string, fallback: string): string {
+  if (typeof window === 'undefined') return fallback;
+  const val = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return val || fallback;
 }
 
 export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: SignalPlotProps) {
@@ -40,12 +47,10 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
       setLoadingPlot(false);
 
       const Plotly = plotlyRef.current;
-      const isDark = theme === 'dark';
-      const gridColor = isDark ? '#1e293b' : '#e2e8f0';
-      const zeroColor = isDark ? '#475569' : '#94a3b8';
-      const textColor = isDark ? '#cbd5e1' : '#334155';
-      const primaryColor = isDark ? '#38bdf8' : '#0284c7';
-      const secondaryColor = isDark ? '#f59e0b' : '#d97706';
+      const gridColor = readCssToken('--grid-minor', '#cfdcd9');
+      const inkColor = readCssToken('--ink', '#1f2430');
+      const inputPen = readCssToken('--pen-input', '#1d4e89');
+      const outputPen = readCssToken('--pen-output', '#c8452b');
 
       const { definition, xValues, re, im, diracs, discontinuityIndices, isComplex } = evaluated;
       const traces: Record<string, unknown>[] = [];
@@ -62,7 +67,7 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
             mode: 'lines',
             name: 'x(t)',
             connectgaps: false,
-            line: { color: primaryColor, width: 2.3 },
+            line: { color: inputPen, width: 2 },
           });
         } else if (complexMode === 're-im') {
           const reSplit = splitAtDiscontinuities(xValues, re, discontinuityIndices);
@@ -74,7 +79,7 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
             mode: 'lines',
             name: 'Re{x(t)}',
             connectgaps: false,
-            line: { color: primaryColor, width: 2.3 },
+            line: { color: inputPen, width: 2 },
           });
           traces.push({
             x: imSplit.x,
@@ -83,7 +88,7 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
             mode: 'lines',
             name: 'Im{x(t)}',
             connectgaps: false,
-            line: { color: secondaryColor, width: 2, dash: 'dot' },
+            line: { color: outputPen, width: 1.8, dash: 'dot' },
           });
         } else {
           const mag = re.map((r, i) => (Number.isFinite(r) && Number.isFinite(im[i]) ? Math.hypot(r, im[i]) : NaN));
@@ -99,7 +104,7 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
             mode: 'lines',
             name: '|x(t)|',
             connectgaps: false,
-            line: { color: primaryColor, width: 2.3 },
+            line: { color: inputPen, width: 2 },
           });
           traces.push({
             x: phaseSplit.x,
@@ -109,11 +114,11 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
             name: '∠x(t) (rad)',
             yaxis: 'y2',
             connectgaps: false,
-            line: { color: secondaryColor, width: 1.9, dash: 'dash' },
+            line: { color: outputPen, width: 1.8, dash: 'dash' },
           });
         }
 
-        // Draw symbolic Dirac impulses as vertical arrows
+        // Draw symbolic Dirac impulses as vertical vermilion arrows
         for (const d of diracs) {
           shapes.push({
             type: 'line',
@@ -121,7 +126,7 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
             x1: d.position,
             y0: 0,
             y1: d.weight,
-            line: { color: secondaryColor, width: 2.5 },
+            line: { color: outputPen, width: 2.2 },
           });
           annotations.push({
             x: d.position,
@@ -135,10 +140,10 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
             showarrow: true,
             arrowhead: 2,
             arrowsize: 1.3,
-            arrowwidth: 2.5,
-            arrowcolor: secondaryColor,
+            arrowwidth: 2.2,
+            arrowcolor: outputPen,
             text: d.label,
-            font: { color: secondaryColor, size: 12, family: 'JetBrains Mono, monospace' },
+            font: { color: outputPen, size: 12, family: 'JetBrains Mono, monospace' },
             yshift: d.weight >= 0 ? 13 : -15,
           });
         }
@@ -159,7 +164,7 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
             mode: 'lines',
             showlegend: false,
             hoverinfo: 'skip',
-            line: { color, width: 1.8 },
+            line: { color, width: 1.6 },
           });
           traces.push({
             x: xValues.map((x) => x + offset),
@@ -167,19 +172,19 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
             type: 'scatter',
             mode: 'markers',
             name,
-            marker: { color, size: 7, symbol },
+            marker: { color, size: 6.5, symbol },
           });
         };
 
         if (!isComplex) {
-          buildStem(re, 'x[n]', primaryColor);
+          buildStem(re, 'x[n]', inputPen);
         } else if (complexMode === 're-im') {
-          buildStem(re, 'Re{x[n]}', primaryColor, -0.08, 'circle');
-          buildStem(im, 'Im{x[n]}', secondaryColor, 0.08, 'diamond');
+          buildStem(re, 'Re{x[n]}', inputPen, -0.08, 'circle');
+          buildStem(im, 'Im{x[n]}', outputPen, 0.08, 'diamond');
         } else {
           const mag = re.map((r, i) => Math.hypot(r, im[i]));
           const phase = re.map((r, i) => Math.atan2(im[i], r));
-          buildStem(mag, '|x[n]|', primaryColor, -0.08, 'circle');
+          buildStem(mag, '|x[n]|', inputPen, -0.08, 'circle');
           traces.push({
             x: xValues,
             y: phase,
@@ -187,7 +192,7 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
             mode: 'markers',
             name: '∠x[n] (rad)',
             yaxis: 'y2',
-            marker: { color: secondaryColor, size: 7, symbol: 'diamond' },
+            marker: { color: outputPen, size: 6.5, symbol: 'diamond' },
           });
         }
       }
@@ -198,21 +203,23 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
         margin: {
           l: 54,
           r: isComplex && complexMode === 'mag-phase' ? 56 : 18,
-          t: isComplex ? 40 : 26,
+          t: isComplex ? 40 : 24,
           b: 46,
         },
-        font: { color: textColor, family: 'Source Sans 3, sans-serif', size: 13 },
+        font: { color: inkColor, family: 'Source Serif 4, Georgia, serif', size: 13 },
         xaxis: {
           title: definition.domain === 'ct' ? 't (time)' : 'n (sample index)',
           gridcolor: gridColor,
-          zerolinecolor: zeroColor,
-          zerolinewidth: 1.5,
+          zerolinecolor: inkColor,
+          zerolinewidth: 1.4,
+          tickfont: { family: 'JetBrains Mono, monospace', size: 11, color: inkColor },
         },
         yaxis: {
           title: definition.domain === 'ct' ? 'x(t)' : 'x[n]',
           gridcolor: gridColor,
-          zerolinecolor: zeroColor,
-          zerolinewidth: 1.5,
+          zerolinecolor: inkColor,
+          zerolinewidth: 1.4,
+          tickfont: { family: 'JetBrains Mono, monospace', size: 11, color: inkColor },
         },
         ...(isComplex && complexMode === 'mag-phase'
           ? {
@@ -222,10 +229,11 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
                 side: 'right',
                 showgrid: false,
                 range: [-Math.PI - 0.3, Math.PI + 0.3],
+                tickfont: { family: 'JetBrains Mono, monospace', size: 11, color: outputPen },
               },
             }
           : {}),
-        legend: { orientation: 'h', y: 1.12, x: 0 },
+        legend: { orientation: 'h', y: 1.14, x: 0, font: { family: 'Hanken Grotesk, sans-serif', size: 12 } },
         shapes,
         annotations,
         hovermode: 'closest',
@@ -275,8 +283,15 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
     evaluated.diracs.length > 0 ? ` and ${evaluated.diracs.length} Dirac impulses` : ''
   }.`;
 
+  const marginNoteText =
+    evaluated.diracs.length > 0
+      ? 'Dirac impulses have infinite height — arrows mark area / weight!'
+      : evaluated.discontinuityIndices.length > 0
+        ? 'line breaks at jump discontinuities — never draw fake slopes!'
+        : 'drag-box any region on the paper to zoom in on samples';
+
   return (
-    <section className="card" aria-label={plotSummary} style={{ padding: '1rem 1.1rem' }}>
+    <figure className="notebook-figure" aria-label={plotSummary}>
       <div
         style={{
           display: 'flex',
@@ -284,20 +299,36 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: '0.6rem',
-          marginBottom: '0.65rem',
         }}
       >
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '0.6rem', minWidth: 0 }}>
-          <h2 style={{ margin: 0, fontSize: '1.125rem', fontWeight: 600 }}>
-            {evaluated.definition.domain === 'ct' ? 'Continuous-Time Plot' : 'Discrete-Time Stem Plot'}
-          </h2>
+        <div className="legend-items" style={{ minWidth: 0 }}>
+          <span className="legend-swatch-item ui-sans" style={{ fontSize: '0.88rem' }}>
+            <svg width="22" height="8" viewBox="0 0 22 8" aria-hidden="true">
+              <line x1="0" y1="4" x2="22" y2="4" stroke="var(--pen-input)" strokeWidth="2.2" />
+            </svg>
+            <span>{evaluated.isComplex ? (complexMode === 're-im' ? 'Re{x}' : '|x|') : 'Input signal'}</span>
+          </span>
+          {(evaluated.isComplex || evaluated.diracs.length > 0) && (
+            <span className="legend-swatch-item ui-sans" style={{ fontSize: '0.88rem' }}>
+              <svg width="22" height="8" viewBox="0 0 22 8" aria-hidden="true">
+                <line x1="0" y1="4" x2="22" y2="4" stroke="var(--pen-output)" strokeWidth="2" strokeDasharray="4 3" />
+              </svg>
+              <span>
+                {evaluated.diracs.length > 0
+                  ? 'Dirac δ(t) arrow'
+                  : complexMode === 're-im'
+                    ? 'Im{x}'
+                    : '∠Phase (rad)'}
+              </span>
+            </span>
+          )}
           {evaluated.effectiveSampleRate && (
-            <span className="mono tabular" style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+            <span className="mono tabular" style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
               fs ≈ {evaluated.effectiveSampleRate.toFixed(1)} Hz · {evaluated.xValues.length.toLocaleString()} pts
             </span>
           )}
           {evaluated.definition.domain === 'dt' && hasValidSamples && (
-            <span className="mono tabular" style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+            <span className="mono tabular" style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
               {evaluated.xValues.length} samples
             </span>
           )}
@@ -321,8 +352,8 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
                 style={{
                   border: 'none',
                   borderRadius: 0,
-                  background: complexMode === 're-im' ? 'var(--accent-soft)' : 'transparent',
-                  color: complexMode === 're-im' ? 'var(--accent)' : 'var(--text-secondary)',
+                  background: complexMode === 're-im' ? 'var(--pen-input-wash)' : 'transparent',
+                  color: complexMode === 're-im' ? 'var(--pen-input)' : 'var(--ink-secondary)',
                 }}
                 onClick={() => onComplexModeChange('re-im')}
               >
@@ -334,8 +365,8 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
                 style={{
                   border: 'none',
                   borderRadius: 0,
-                  background: complexMode === 'mag-phase' ? 'var(--accent-soft)' : 'transparent',
-                  color: complexMode === 'mag-phase' ? 'var(--accent)' : 'var(--text-secondary)',
+                  background: complexMode === 'mag-phase' ? 'var(--pen-input-wash)' : 'transparent',
+                  color: complexMode === 'mag-phase' ? 'var(--pen-input)' : 'var(--ink-secondary)',
                 }}
                 onClick={() => onComplexModeChange('mag-phase')}
               >
@@ -373,8 +404,7 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
           position: 'relative',
           width: '100%',
           height: 'clamp(280px, 46vh, 410px)',
-          borderRadius: 'var(--r-sm)',
-          background: 'var(--bg-input)',
+          background: 'transparent',
         }}
       >
         {!hasValidSamples ? (
@@ -387,14 +417,17 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
               justifyContent: 'center',
               padding: '1.5rem',
               textAlign: 'center',
-              color: 'var(--text-secondary)',
+              color: 'var(--ink-secondary)',
               gap: '0.4rem',
+              background: 'var(--paper-card)',
+              border: '1px dashed var(--border-strong)',
+              borderRadius: 'var(--r-sm)',
             }}
           >
-            <strong style={{ color: 'var(--text-primary)' }}>
+            <strong style={{ color: 'var(--ink)' }}>
               {evaluated.error ? 'Expression needs a fix before plotting' : 'No samples in current range'}
             </strong>
-            <span style={{ fontSize: '0.92rem', maxWidth: '46ch' }}>
+            <span style={{ fontSize: '0.94rem', maxWidth: '46ch' }}>
               {evaluated.error?.hint ||
                 evaluated.error?.message ||
                 'Adjust t min / t max (or n min / n max) so the domain contains at least two points.'}
@@ -410,7 +443,7 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: 'var(--text-muted)',
+                  color: 'var(--ink-muted)',
                   fontSize: '0.95rem',
                 }}
               >
@@ -425,14 +458,18 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
         )}
       </div>
 
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <MarginNote text={marginNoteText} direction="up-left" />
+      </div>
+
       {showSampleTable && hasValidSamples && (
-        <div style={{ marginTop: '0.85rem', overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.86rem', textAlign: 'left' }}>
-            <caption style={{ textAlign: 'left', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>
+        <div style={{ overflowX: 'auto' }}>
+          <table className="ui-sans" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.86rem', textAlign: 'left' }}>
+            <caption style={{ textAlign: 'left', color: 'var(--ink-muted)', marginBottom: '0.35rem' }}>
               Sampled points for {evaluated.definition.expression} (showing {tableRows.length} representative samples)
             </caption>
             <thead>
-              <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+              <tr style={{ borderBottom: '1px solid var(--border-hairline)' }}>
                 <th style={{ padding: '0.35rem 0.6rem' }}>{evaluated.definition.domain === 'ct' ? 't' : 'n'}</th>
                 <th style={{ padding: '0.35rem 0.6rem' }}>{evaluated.isComplex ? 'Re{x}' : 'x'}</th>
                 {evaluated.isComplex && <th style={{ padding: '0.35rem 0.6rem' }}>Im{'{x}'}</th>}
@@ -440,16 +477,23 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
             </thead>
             <tbody className="mono tabular">
               {tableRows.map((row, i) => (
-                <tr key={i} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                <tr key={i} style={{ borderBottom: '1px solid var(--border-hairline)' }}>
                   <td style={{ padding: '0.3rem 0.6rem' }}>{row.x}</td>
-                  <td style={{ padding: '0.3rem 0.6rem', color: 'var(--accent)' }}>{row.re}</td>
-                  {evaluated.isComplex && <td style={{ padding: '0.3rem 0.6rem' }}>{row.im}</td>}
+                  <td style={{ padding: '0.3rem 0.6rem', color: 'var(--pen-input)' }}>{row.re}</td>
+                  {evaluated.isComplex && <td style={{ padding: '0.3rem 0.6rem', color: 'var(--pen-output-text)' }}>{row.im}</td>}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-    </section>
+
+      <figcaption className="figure-caption">
+        <strong>Fig. 1:</strong>{' '}
+        {evaluated.definition.domain === 'ct'
+          ? `Continuous-time waveform x(t) = ${evaluated.definition.expression}`
+          : `Discrete-time sequence x[n] = ${evaluated.definition.expression}`}
+      </figcaption>
+    </figure>
   );
 }
