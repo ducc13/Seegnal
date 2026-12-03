@@ -73,10 +73,12 @@ export function HomePage() {
             math engine.
           </p>
 
-          <div className="steps-grid">
-            <article className="step-panel">
-              <Terminal size={20} style={{ color: 'var(--pen-input)' }} aria-hidden="true" />
-              <h3 style={{ margin: 0, fontSize: '1.15rem' }}>Type a function</h3>
+          <div className="steps-ledger">
+            <article className="step-entry">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <Terminal size={18} style={{ color: 'var(--pen-input)', flexShrink: 0 }} aria-hidden="true" />
+                <h3 style={{ margin: 0, fontSize: '1.15rem' }}>Type a function</h3>
+              </div>
               <p style={{ margin: 0, color: 'var(--ink-secondary)' }}>
                 Enter continuous <code className="mono">x(t)</code> or discrete <code className="mono">x[n]</code>{' '}
                 using built-ins like <code className="mono">u(t)</code>, <code className="mono">rect(t)</code>,
@@ -85,18 +87,22 @@ export function HomePage() {
               </p>
             </article>
 
-            <article className="step-panel">
-              <Sliders size={20} style={{ color: 'var(--pen-input)' }} aria-hidden="true" />
-              <h3 style={{ margin: 0, fontSize: '1.15rem' }}>Tweak &amp; transform live</h3>
+            <article className="step-entry">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <Sliders size={18} style={{ color: 'var(--pen-input)', flexShrink: 0 }} aria-hidden="true" />
+                <h3 style={{ margin: 0, fontSize: '1.15rem' }}>Tweak &amp; transform live</h3>
+              </div>
               <p style={{ margin: 0, color: 'var(--ink-secondary)' }}>
                 Drag custom parameter sliders, shift or time-reverse signals, combine expressions, switch between
                 Real/Imag and Magnitude/Phase, and share exact URL links.
               </p>
             </article>
 
-            <article className="step-panel">
-              <BookOpen size={20} style={{ color: 'var(--pen-output-text)' }} aria-hidden="true" />
-              <h3 style={{ margin: 0, fontSize: '1.15rem' }}>Learn why</h3>
+            <article className="step-entry">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <BookOpen size={18} style={{ color: 'var(--pen-output-text)', flexShrink: 0 }} aria-hidden="true" />
+                <h3 style={{ margin: 0, fontSize: '1.15rem' }}>Learn why</h3>
+              </div>
               <p style={{ margin: 0, color: 'var(--ink-secondary)' }}>
                 Every plot sits beside explicit mathematical conventions, common-misconception alerts, and clear
                 explanations of what changed and why.
@@ -117,19 +123,14 @@ export function HomePage() {
             forward into each module as it ships.
           </p>
 
-          {SYLLABUS_MODULES.filter((m) => m.active).map((mod) => (
-            <Link key={mod.path} to={mod.path} className="module-card is-live" style={{ marginBottom: '1rem' }}>
-              <div
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '0.75rem',
-                }}
-              >
+          <div className="syllabus-ledger">
+            {SYLLABUS_MODULES.filter((m) => m.active).map((mod) => (
+              <Link key={mod.path} to={mod.path} className="syllabus-live">
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', marginBottom: '0.35rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', marginBottom: '0.3rem' }}>
+                    <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--pen-input)', fontWeight: 600 }}>
+                      § 00
+                    </span>
                     <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 600 }}>{mod.label}</h3>
                     <span
                       className="soon-badge"
@@ -158,51 +159,54 @@ export function HomePage() {
                   Open Playground
                   <ArrowRight size={15} aria-hidden="true" />
                 </span>
-              </div>
-            </Link>
-          ))}
+              </Link>
+            ))}
 
-          <div className="modules-grid">
-            {SYLLABUS_MODULES.filter((m) => !m.active).map((mod) => {
-              const Icon = MODULE_ICONS[mod.path] || Activity;
-              return (
-                <Link key={mod.path} to={mod.path} className="module-card">
-                  <div>
-                    <div
+            <div className="syllabus-grid">
+              {SYLLABUS_MODULES.filter((m) => !m.active).map((mod, idx) => {
+                const Icon = MODULE_ICONS[mod.path] || Activity;
+                return (
+                  <Link key={mod.path} to={mod.path} className="syllabus-row">
+                    <div>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '0.5rem',
+                          marginBottom: '0.45rem',
+                        }}
+                      >
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
+                          <span className="mono" style={{ fontSize: '0.74rem', color: 'var(--ink-muted)' }}>
+                            § {String(idx + 1).padStart(2, '0')}
+                          </span>
+                          <Icon size={16} style={{ color: 'var(--pen-input)', flexShrink: 0 }} aria-hidden="true" />
+                          <h3 style={{ margin: 0, fontSize: '1.04rem', fontWeight: 600 }}>{mod.label}</h3>
+                        </span>
+                        <span className="soon-badge">Coming soon</span>
+                      </div>
+                      <p style={{ margin: 0, fontSize: '0.94rem', color: 'var(--ink-secondary)' }}>{mod.summary}</p>
+                    </div>
+
+                    <span
+                      className="ui-sans"
                       style={{
-                        display: 'flex',
+                        display: 'inline-flex',
                         alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '0.5rem',
-                        marginBottom: '0.45rem',
+                        gap: '0.35rem',
+                        fontSize: '0.86rem',
+                        fontWeight: 500,
+                        color: 'var(--ink-muted)',
                       }}
                     >
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
-                        <Icon size={17} style={{ color: 'var(--pen-input)', flexShrink: 0 }} aria-hidden="true" />
-                        <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 600 }}>{mod.label}</h3>
-                      </span>
-                      <span className="soon-badge">Coming soon</span>
-                    </div>
-                    <p style={{ margin: 0, fontSize: '0.94rem', color: 'var(--ink-secondary)' }}>{mod.summary}</p>
-                  </div>
-
-                  <span
-                    className="ui-sans"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.35rem',
-                      fontSize: '0.88rem',
-                      fontWeight: 500,
-                      color: 'var(--ink-muted)',
-                    }}
-                  >
-                    Preview module
-                    <ArrowRight size={14} aria-hidden="true" />
-                  </span>
-                </Link>
-              );
-            })}
+                      Preview module
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
           </div>
         </div>
       </section>

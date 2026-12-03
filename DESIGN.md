@@ -11,14 +11,14 @@ colors:
   pen-input-light: "#1d4e89"
   pen-output-light: "#c8452b"
   pen-highlight-solid: "#f2d45c"
-  paper-dark: "#1d1b18"
-  paper-card-dark: "#25221e"
-  grid-minor-dark: "#2c2924"
-  grid-major-dark: "#3a362f"
-  ink-dark: "#f2ece0"
-  ink-secondary-dark: "#c9c1b2"
-  pen-input-dark: "#73adeb"
-  pen-output-dark: "#ed7d64"
+  paper-dark: "#181c24"
+  paper-card-dark: "#1f242e"
+  grid-minor-dark: "#252c38"
+  grid-major-dark: "#323b4b"
+  ink-dark: "#edf1f7"
+  ink-secondary-dark: "#bcc6d6"
+  pen-input-dark: "#79b4f2"
+  pen-output-dark: "#ef8269"
 typography:
   display:
     fontFamily: "Source Serif 4, Georgia, serif"
@@ -93,20 +93,20 @@ components:
 
 **Creative North Star: "The Graph-Paper Lab Notebook"**
 
-Seegnal looks and feels like a student's well-kept engineering notebook rather than a dark-mode software dashboard. Light warm cream graph paper (`#F4EFE3`) is the default, paired with a designed warm-charcoal "night" notebook mode (`#1D1B18`), pale square grid lines generated with CSS repeating gradients, blue-black ink (`#1F2430`), and three fixed pen colours used consistently across every plot, legend, equation, and action.
+Seegnal looks and feels like a student's well-kept engineering notebook rather than a dark-mode software dashboard. Light warm cream graph paper (`#F4EFE3`) is the default, paired with a designed bluish charcoal-slate "night" notebook mode (`#181C24`), pale square grid lines generated with CSS repeating gradients, blue-black ink (`#1F2430`), and three fixed pen colours used consistently across every plot, legend, equation, and action.
 
 - **Mood:** Calm, studious, tactile, precise.
-- **Confirmed Rejections:** No cyan/navy palette, no pure white (`#FFFFFF`) paper, no glows, no soft drop shadows, no glass blur, no gradient text, no decorative wave backdrops, and no entrance fade-ups.
+- **Confirmed Rejections:** No cyan/saturated-navy palette, no pure white (`#FFFFFF`) paper, no glows, no soft drop shadows, no glass blur, no gradient text, no decorative wave backdrops, and no entrance fade-ups.
 
 ## Colors (Single Tokens Source: `src/styles/tokens.css`)
 
 All color variables live in `src/styles/tokens.css`.
 
 - **Paper & Grid (Light default):** Warm cream `#F4EFE3` (`--paper`), ruled with `#CFDCD9` minor 20px cells and `#B2C6C2` major lines every 5 cells (100px). Notebook sheets use `#FAF6EC` (`--paper-card`).
-- **Night Notebook (Dark mode):** Warm charcoal `#1D1B18` (`--paper`), faint `#2C2924` / `#3A362F` grid, cream ink `#F2ECE0`, and lightened pen colors—never mechanically inverted and never navy.
+- **Night Notebook (Dark mode):** Cool bluish charcoal-slate `#181C24` (`--paper`), faint `#252C38` / `#323B4B` grid, cool paper ink `#EDF1F7`, and lightened pen colors—never mechanically inverted and never saturated bright navy.
 - **Fixed Three-Pen Meaning:**
-  1. **Input Signal Pen (`--pen-input`):** Deep ink blue (`#1D4E89` light / `#73ADEB` dark) for primary CTAs, `x(t)` / `x[n]` / `Re{x}` / `|x|` curves, active nav states, and `WHY:` callouts.
-  2. **Output / Impulse Pen (`--pen-output`):** Vermilion (`#C8452B` light / `#ED7D64` dark; `#B3351D` / `#F18D77` for small text) for `Im{x}`, `∠Phase`, Dirac `δ(t)` impulse arrows, handwritten margin notes, and syntax errors.
+  1. **Input Signal Pen (`--pen-input`):** Deep ink blue (`#1D4E89` light / `#79B4F2` dark) for primary CTAs, `x(t)` / `x[n]` / `Re{x}` / `|x|` curves, active nav states, and `WHY:` callouts.
+  2. **Output / Impulse Pen (`--pen-output`):** Vermilion (`#C8452B` light / `#EF8269` dark; `#962814` / `#F59B87` for small text) for `Im{x}`, `∠Phase`, Dirac `δ(t)` impulse arrows, handwritten margin notes, and syntax errors.
   3. **Highlighter Pen (`--pen-highlight`):** Translucent yellow `#F2D45C` (`rgba(242, 212, 92, 0.38)` light / `0.22` dark) used sparingly for *"look here"* highlights (`What to notice`, `sinc(0) = 1`, `Live now` / `Coming soon` tags).
 
 ## Typography
@@ -138,9 +138,9 @@ All color variables live in `src/styles/tokens.css`.
   Why: matches the user's explicit copy instruction.
   <!-- 2026-12-04: "change \"See your signals.\" to \"See your signals!\"" -->
 
-- **Graph-paper / lab notebook identity: light warm cream paper (`#F4EFE3`) is the default, dark mode is warm charcoal (`#1D1B18`, never navy), and three fixed pens (ink blue, vermilion, translucent yellow highlighter) govern all visuals with 2–4px corners and no glows/shadows/fade-ups.**
+- **Graph-paper / lab notebook identity: light warm cream paper (`#F4EFE3`) is the default, night mode is cool bluish charcoal (`#181C24`, tuned away from brownish `#1D1B18`), and three fixed pens (ink blue, vermilion, translucent yellow highlighter) govern all visuals with 2–4px corners and no glows/shadows/fade-ups.**
   Why: makes the site feel like a student's well-kept lab notebook rather than a generic software screen.
-  <!-- 2026-12-04: "Apply a new visual identity to the whole site (homepage AND lab): a graph paper / lab notebook look, with LIGHT mode as the default and dark mode as a designed 'night' version." -->
+  <!-- 2026-12-04: "light mode is fine / make the dark mode more bluish than brown" -->
 
 - **Mobile-native and reduced-motion ergonomics are mandatory: always use `100dvh`, `env(safe-area-inset-*)`, `1rem` (`16px`) inputs, `44px` touch targets on coarse pointers, capability-gated `:hover`, and static fallbacks under `prefers-reduced-motion`.**
   Why: students mostly use Seegnal on phones and laptops, where input zoom, sticky hover, and trapped `100vh` views break usability.

@@ -67,41 +67,41 @@
   --scrollbar-thumb: #bfb8a8;
 }
 
-/* Designed "night" notebook mode: warm dark charcoal paper & cream ink */
+/* Designed "night" notebook mode: cool bluish charcoal-slate paper & crisp ink */
 [data-theme='dark'] {
   color-scheme: dark;
 
-  /* Charcoal paper & surfaces */
-  --paper: #1d1b18;
-  --paper-card: #25221e;
-  --paper-inset: #171512;
+  /* Bluish charcoal-slate paper & surfaces */
+  --paper: #181c24;
+  --paper-card: #1f242e;
+  --paper-inset: #13161d;
 
-  /* Faint warm graph grid */
-  --grid-minor: #2c2924;
-  --grid-major: #3a362f;
+  /* Subtle cool slate-blue graph grid */
+  --grid-minor: #252c38;
+  --grid-major: #323b4b;
 
-  /* Cream ink & ruled borders */
-  --ink: #f2ece0;
-  --ink-secondary: #c9c1b2;
-  --ink-muted: #a69e8e;
-  --border-hairline: #3e3932;
-  --border-strong: #6b6357;
+  /* Crisp cool paper ink & ruled borders */
+  --ink: #edf1f7;
+  --ink-secondary: #bcc6d6;
+  --ink-muted: #96a3b8;
+  --border-hairline: #343d4d;
+  --border-strong: #5d697e;
 
   /* Lightened three pen colours for dark paper contrast */
-  --pen-input: #73adeb;
-  --pen-input-hover: #90bff2;
-  --pen-input-on: #161920;
-  --pen-input-wash: rgba(115, 173, 235, 0.14);
+  --pen-input: #79b4f2;
+  --pen-input-hover: #99c8f7;
+  --pen-input-on: #111620;
+  --pen-input-wash: rgba(121, 180, 242, 0.14);
 
-  --pen-output: #ed7d64;
-  --pen-output-text: #f18d77;
-  --pen-output-wash: rgba(237, 125, 100, 0.13);
+  --pen-output: #ef8269;
+  --pen-output-text: #f59b87;
+  --pen-output-wash: rgba(239, 130, 105, 0.14);
 
   --pen-highlight: rgba(242, 212, 92, 0.22);
-  --pen-highlight-solid: #e8c94f;
-  --pen-highlight-border: #b89b34;
+  --pen-highlight-solid: #ebd05e;
+  --pen-highlight-border: #bda138;
 
-  --ref-curve: #b8b0a0;
+  --ref-curve: #a7b3c6;
   --success-text: #6fd18e;
-  --scrollbar-thumb: #454038;
+  --scrollbar-thumb: #3b4556;
 }

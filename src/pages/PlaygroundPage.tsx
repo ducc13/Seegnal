@@ -193,358 +193,360 @@ export function PlaygroundPage() {
       <div className="playground-grid">
         {/* Controls Column */}
         <div className="lab-controls-col">
-          {/* Expression & Domain */}
-          <section className="notebook-sheet" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-              <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 600 }}>Signal Expression</h2>
-              <div
-                role="group"
-                aria-label="Signal domain"
-                style={{
-                  display: 'inline-flex',
-                  borderRadius: 'var(--r-sm)',
-                  overflow: 'hidden',
-                  border: '1px solid var(--border-strong)',
-                }}
-              >
-                <button
-                  type="button"
-                  className="btn btn-sm"
+          <div className="lab-bench-sheet">
+            {/* Expression & Domain */}
+            <section className="lab-bench-section">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 600 }}>Signal Expression</h2>
+                <div
+                  role="group"
+                  aria-label="Signal domain"
                   style={{
-                    border: 'none',
-                    borderRadius: 0,
-                    background: activeSignal.domain === 'ct' ? 'var(--pen-input-wash)' : 'transparent',
-                    color: activeSignal.domain === 'ct' ? 'var(--pen-input)' : 'var(--ink-secondary)',
+                    display: 'inline-flex',
+                    borderRadius: 'var(--r-sm)',
+                    overflow: 'hidden',
+                    border: '1px solid var(--border-strong)',
                   }}
-                  onClick={() => handleDomainChange('ct')}
                 >
-                  CT: x(t)
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    style={{
+                      border: 'none',
+                      borderRadius: 0,
+                      background: activeSignal.domain === 'ct' ? 'var(--pen-input-wash)' : 'transparent',
+                      color: activeSignal.domain === 'ct' ? 'var(--pen-input)' : 'var(--ink-secondary)',
+                    }}
+                    onClick={() => handleDomainChange('ct')}
+                  >
+                    CT: x(t)
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    style={{
+                      border: 'none',
+                      borderRadius: 0,
+                      background: activeSignal.domain === 'dt' ? 'var(--pen-input-wash)' : 'transparent',
+                      color: activeSignal.domain === 'dt' ? 'var(--pen-input)' : 'var(--ink-secondary)',
+                    }}
+                    onClick={() => handleDomainChange('dt')}
+                  >
+                    DT: x[n]
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <div className="ui-sans" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '0.35rem' }}>
+                  <label htmlFor="signal-expr-input" style={{ fontSize: '0.9rem', color: 'var(--ink-secondary)', fontWeight: 500 }}>
+                    {activeSignal.domain === 'ct' ? 'x(t) =' : 'x[n] ='}
+                  </label>
+                  <span className="mono tabular" style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
+                    {activeSignal.expression.length}/{MAX_EXPR_LENGTH}
+                  </span>
+                </div>
+                <input
+                  id="signal-expr-input"
+                  className="input mono"
+                  value={activeSignal.expression}
+                  onChange={(e) => updateSignal({ expression: e.target.value }, true)}
+                  placeholder={activeSignal.domain === 'ct' ? 'e.g. exp(-t) * u(t)' : 'e.g. 0.8^n * u(n)'}
+                  spellCheck={false}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                />
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+                {chips.map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    className="btn btn-sm mono"
+                    style={{ fontSize: '0.82rem', padding: '0.25rem 0.55rem' }}
+                    onClick={() =>
+                      updateSignal(
+                        {
+                          expression: activeSignal.expression ? `${activeSignal.expression} + ${chip}` : chip,
+                        },
+                        true
+                      )
+                    }
+                    title={`Append ${chip}`}
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+
+              <MarginNote text="type any formula — try u(t), sinc(t), or t<0 ? 0 : exp(-t)" direction="up-left" />
+
+              {evaluated.error && (
+                <div
+                  role="alert"
+                  className="ui-sans"
                   style={{
-                    border: 'none',
-                    borderRadius: 0,
-                    background: activeSignal.domain === 'dt' ? 'var(--pen-input-wash)' : 'transparent',
-                    color: activeSignal.domain === 'dt' ? 'var(--pen-input)' : 'var(--ink-secondary)',
+                    padding: '0.7rem 0.85rem',
+                    borderRadius: 'var(--r-sm)',
+                    background: 'var(--pen-output-wash)',
+                    border: '1px solid var(--pen-output)',
+                    color: 'var(--pen-output-text)',
+                    fontSize: '0.92rem',
+                    lineHeight: 1.5,
+                    overflowWrap: 'anywhere',
                   }}
-                  onClick={() => handleDomainChange('dt')}
                 >
-                  DT: x[n]
-                </button>
-              </div>
-            </div>
+                  <div>
+                    <strong>Check syntax:</strong> {evaluated.error.message}
+                  </div>
+                  {evaluated.error.hint && <div style={{ marginTop: '0.25rem' }}>{evaluated.error.hint}</div>}
+                </div>
+              )}
 
-            <div>
-              <div className="ui-sans" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '0.35rem' }}>
-                <label htmlFor="signal-expr-input" style={{ fontSize: '0.9rem', color: 'var(--ink-secondary)', fontWeight: 500 }}>
-                  {activeSignal.domain === 'ct' ? 'x(t) =' : 'x[n] ='}
-                </label>
-                <span className="mono tabular" style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
-                  {activeSignal.expression.length}/{MAX_EXPR_LENGTH}
-                </span>
-              </div>
-              <input
-                id="signal-expr-input"
-                className="input mono"
-                value={activeSignal.expression}
-                onChange={(e) => updateSignal({ expression: e.target.value }, true)}
-                placeholder={activeSignal.domain === 'ct' ? 'e.g. exp(-t) * u(t)' : 'e.g. 0.8^n * u(n)'}
-                spellCheck={false}
-                autoCapitalize="none"
-                autoCorrect="off"
-              />
-            </div>
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
-              {chips.map((chip) => (
-                <button
-                  key={chip}
-                  type="button"
-                  className="btn btn-sm mono"
-                  style={{ fontSize: '0.82rem', padding: '0.25rem 0.55rem' }}
-                  onClick={() =>
-                    updateSignal(
-                      {
-                        expression: activeSignal.expression ? `${activeSignal.expression} + ${chip}` : chip,
-                      },
-                      true
-                    )
-                  }
-                  title={`Append ${chip}`}
+              {evaluated.warnings.map((w, idx) => (
+                <div
+                  key={idx}
+                  className="ui-sans"
+                  style={{
+                    padding: '0.6rem 0.8rem',
+                    borderRadius: 'var(--r-sm)',
+                    background: 'var(--pen-highlight)',
+                    border: '1px solid var(--pen-highlight-border)',
+                    color: 'var(--ink)',
+                    fontSize: '0.88rem',
+                    lineHeight: 1.45,
+                  }}
                 >
-                  {chip}
-                </button>
+                  {w}
+                </div>
               ))}
-            </div>
+            </section>
 
-            <MarginNote text="type any formula — try u(t), sinc(t), or t<0 ? 0 : exp(-t)" direction="up-left" />
+            {/* Range & Resolution */}
+            <section className="lab-bench-section">
+              <h2 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 600 }}>
+                {activeSignal.domain === 'ct' ? 'Time Range & Resolution' : 'Discrete Index Range'}
+              </h2>
 
-            {evaluated.error && (
-              <div
-                role="alert"
-                className="ui-sans"
-                style={{
-                  padding: '0.7rem 0.85rem',
-                  borderRadius: 'var(--r-sm)',
-                  background: 'var(--pen-output-wash)',
-                  border: '1px solid var(--pen-output)',
-                  color: 'var(--pen-output-text)',
-                  fontSize: '0.92rem',
-                  lineHeight: 1.5,
-                  overflowWrap: 'anywhere',
-                }}
-              >
-                <div>
-                  <strong>Check syntax:</strong> {evaluated.error.message}
-                </div>
-                {evaluated.error.hint && <div style={{ marginTop: '0.25rem' }}>{evaluated.error.hint}</div>}
-              </div>
-            )}
-
-            {evaluated.warnings.map((w, idx) => (
-              <div
-                key={idx}
-                className="ui-sans"
-                style={{
-                  padding: '0.6rem 0.8rem',
-                  borderRadius: 'var(--r-sm)',
-                  background: 'var(--pen-highlight)',
-                  border: '1px solid var(--pen-highlight-border)',
-                  color: 'var(--ink)',
-                  fontSize: '0.88rem',
-                  lineHeight: 1.45,
-                }}
-              >
-                {w}
-              </div>
-            ))}
-          </section>
-
-          {/* Range & Resolution */}
-          <section className="notebook-sheet" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            <h2 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 600 }}>
-              {activeSignal.domain === 'ct' ? 'Time Range & Resolution' : 'Discrete Index Range'}
-            </h2>
-
-            {activeSignal.domain === 'ct' ? (
-              <div className="ui-sans" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.6rem' }}>
-                <div>
-                  <label htmlFor="t-min" style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)', display: 'block', marginBottom: '0.2rem' }}>
-                    t min
-                  </label>
-                  <input
-                    id="t-min"
-                    type="number"
-                    className="input mono tabular"
-                    value={activeSignal.tMin}
-                    onChange={(e) => updateSignal({ tMin: Number(e.target.value) })}
-                  />
-                </div>
-                <div>
-                  <label htmlFor="t-max" style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)', display: 'block', marginBottom: '0.2rem' }}>
-                    t max
-                  </label>
-                  <input
-                    id="t-max"
-                    type="number"
-                    className="input mono tabular"
-                    value={activeSignal.tMax}
-                    onChange={(e) => updateSignal({ tMax: Number(e.target.value) })}
-                  />
-                </div>
-                <div>
-                  <label htmlFor="num-samples" style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)', display: 'block', marginBottom: '0.2rem' }}>
-                    Points (≤{MAX_SAMPLES.toLocaleString()})
-                  </label>
-                  <input
-                    id="num-samples"
-                    type="number"
-                    className="input mono tabular"
-                    min={10}
-                    max={MAX_SAMPLES + 5000}
-                    step={100}
-                    value={activeSignal.numSamples}
-                    onChange={(e) => updateSignal({ numSamples: Number(e.target.value) })}
-                  />
-                </div>
-              </div>
-            ) : (
-              <div className="ui-sans" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.6rem' }}>
-                <div>
-                  <label htmlFor="n-min" style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)', display: 'block', marginBottom: '0.2rem' }}>
-                    n min
-                  </label>
-                  <input
-                    id="n-min"
-                    type="number"
-                    className="input mono tabular"
-                    step={1}
-                    value={activeSignal.nMin}
-                    onChange={(e) => updateSignal({ nMin: Number(e.target.value) })}
-                  />
-                </div>
-                <div>
-                  <label htmlFor="n-max" style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)', display: 'block', marginBottom: '0.2rem' }}>
-                    n max
-                  </label>
-                  <input
-                    id="n-max"
-                    type="number"
-                    className="input mono tabular"
-                    step={1}
-                    value={activeSignal.nMax}
-                    onChange={(e) => updateSignal({ nMax: Number(e.target.value) })}
-                  />
-                </div>
-              </div>
-            )}
-          </section>
-
-          {/* Parameter Sliders */}
-          <section className="notebook-sheet" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-              <Sliders size={16} style={{ color: 'var(--pen-input)' }} aria-hidden="true" />
-              <h2 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 600 }}>Parameter Sliders</h2>
-            </div>
-
-            {activeSignal.params.length === 0 && (
-              <p style={{ margin: 0, fontSize: '0.94rem', color: 'var(--ink-muted)' }}>
-                No parameters defined. Add a symbol (like <code className="mono">a</code> or <code className="mono">f</code>) below to scrub it live.
-              </p>
-            )}
-
-            {activeSignal.params.map((p) => (
-              <div key={p.name} className="ui-sans" style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                  <label htmlFor={`param-${p.name}`} style={{ fontSize: '0.92rem', minWidth: 0, overflowWrap: 'anywhere' }}>
-                    <strong className="mono">{p.name}</strong>
-                    {p.label && p.label !== p.name ? ` — ${p.label}` : ''}
-                  </label>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
-                    <span className="mono tabular" style={{ color: 'var(--pen-input)', fontWeight: 600 }}>
-                      {p.value}
-                    </span>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      style={{ minHeight: '34px', padding: '0.2rem 0.4rem', border: 'none', background: 'transparent' }}
-                      onClick={() => handleRemoveParam(p.name)}
-                      aria-label={`Remove parameter ${p.name}`}
-                    >
-                      <Trash2 size={14} aria-hidden="true" />
-                    </button>
+              {activeSignal.domain === 'ct' ? (
+                <div className="ui-sans" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.6rem' }}>
+                  <div>
+                    <label htmlFor="t-min" style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)', display: 'block', marginBottom: '0.2rem' }}>
+                      t min
+                    </label>
+                    <input
+                      id="t-min"
+                      type="number"
+                      className="input mono tabular"
+                      value={activeSignal.tMin}
+                      onChange={(e) => updateSignal({ tMin: Number(e.target.value) })}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="t-max" style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)', display: 'block', marginBottom: '0.2rem' }}>
+                      t max
+                    </label>
+                    <input
+                      id="t-max"
+                      type="number"
+                      className="input mono tabular"
+                      value={activeSignal.tMax}
+                      onChange={(e) => updateSignal({ tMax: Number(e.target.value) })}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="num-samples" style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)', display: 'block', marginBottom: '0.2rem' }}>
+                      Points (≤{MAX_SAMPLES.toLocaleString()})
+                    </label>
+                    <input
+                      id="num-samples"
+                      type="number"
+                      className="input mono tabular"
+                      min={10}
+                      max={MAX_SAMPLES + 5000}
+                      step={100}
+                      value={activeSignal.numSamples}
+                      onChange={(e) => updateSignal({ numSamples: Number(e.target.value) })}
+                    />
                   </div>
                 </div>
+              ) : (
+                <div className="ui-sans" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.6rem' }}>
+                  <div>
+                    <label htmlFor="n-min" style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)', display: 'block', marginBottom: '0.2rem' }}>
+                      n min
+                    </label>
+                    <input
+                      id="n-min"
+                      type="number"
+                      className="input mono tabular"
+                      step={1}
+                      value={activeSignal.nMin}
+                      onChange={(e) => updateSignal({ nMin: Number(e.target.value) })}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="n-max" style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)', display: 'block', marginBottom: '0.2rem' }}>
+                      n max
+                    </label>
+                    <input
+                      id="n-max"
+                      type="number"
+                      className="input mono tabular"
+                      step={1}
+                      value={activeSignal.nMax}
+                      onChange={(e) => updateSignal({ nMax: Number(e.target.value) })}
+                    />
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* Parameter Sliders */}
+            <section className="lab-bench-section">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                <Sliders size={16} style={{ color: 'var(--pen-input)' }} aria-hidden="true" />
+                <h2 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 600 }}>Parameter Sliders</h2>
+              </div>
+
+              {activeSignal.params.length === 0 && (
+                <p style={{ margin: 0, fontSize: '0.94rem', color: 'var(--ink-muted)' }}>
+                  No parameters defined. Add a symbol (like <code className="mono">a</code> or <code className="mono">f</code>) below to scrub it live.
+                </p>
+              )}
+
+              {activeSignal.params.map((p) => (
+                <div key={p.name} className="ui-sans" style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                    <label htmlFor={`param-${p.name}`} style={{ fontSize: '0.92rem', minWidth: 0, overflowWrap: 'anywhere' }}>
+                      <strong className="mono">{p.name}</strong>
+                      {p.label && p.label !== p.name ? ` — ${p.label}` : ''}
+                    </label>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
+                      <span className="mono tabular" style={{ color: 'var(--pen-input)', fontWeight: 600 }}>
+                        {p.value}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        style={{ minHeight: '34px', padding: '0.2rem 0.4rem', border: 'none', background: 'transparent' }}
+                        onClick={() => handleRemoveParam(p.name)}
+                        aria-label={`Remove parameter ${p.name}`}
+                      >
+                        <Trash2 size={14} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                  <input
+                    id={`param-${p.name}`}
+                    type="range"
+                    min={p.min}
+                    max={p.max}
+                    step={p.step}
+                    value={p.value}
+                    onChange={(e) => handleParamValueChange(p.name, Number(e.target.value))}
+                    style={{ width: '100%', accentColor: 'var(--pen-input)', minHeight: '26px', cursor: 'pointer' }}
+                  />
+                </div>
+              ))}
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.2fr) minmax(0, 0.8fr) minmax(0, 0.8fr) auto', gap: '0.45rem', marginTop: '0.25rem' }}>
                 <input
-                  id={`param-${p.name}`}
-                  type="range"
-                  min={p.min}
-                  max={p.max}
-                  step={p.step}
-                  value={p.value}
-                  onChange={(e) => handleParamValueChange(p.name, Number(e.target.value))}
-                  style={{ width: '100%', accentColor: 'var(--pen-input)', minHeight: '26px', cursor: 'pointer' }}
+                  className="input mono"
+                  placeholder="name"
+                  value={newParamName}
+                  onChange={(e) => setNewParamName(e.target.value)}
+                  aria-label="New parameter name"
                 />
-              </div>
-            ))}
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.2fr) minmax(0, 0.8fr) minmax(0, 0.8fr) auto', gap: '0.45rem', marginTop: '0.25rem' }}>
-              <input
-                className="input mono"
-                placeholder="name"
-                value={newParamName}
-                onChange={(e) => setNewParamName(e.target.value)}
-                aria-label="New parameter name"
-              />
-              <input
-                type="number"
-                className="input mono tabular"
-                placeholder="min"
-                value={newParamMin}
-                onChange={(e) => setNewParamMin(e.target.value)}
-                aria-label="New parameter min"
-              />
-              <input
-                type="number"
-                className="input mono tabular"
-                placeholder="max"
-                value={newParamMax}
-                onChange={(e) => setNewParamMax(e.target.value)}
-                aria-label="New parameter max"
-              />
-              <button type="button" className="btn" onClick={handleAddParam} aria-label="Add parameter slider" style={{ padding: '0 0.75rem' }}>
-                <Plus size={16} aria-hidden="true" />
-              </button>
-            </div>
-          </section>
-
-          {/* Transform & Combine */}
-          <section className="notebook-sheet" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-            <h2 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 600 }}>Transform &amp; Combine</h2>
-
-            <div className="ui-sans" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.5rem' }}>
-              <div>
-                <label htmlFor="tf-amp" style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)', display: 'block', marginBottom: '0.2rem' }}>
-                  Amp A
-                </label>
-                <input id="tf-amp" className="input mono tabular" value={tfAmp} onChange={(e) => setTfAmp(e.target.value)} />
-              </div>
-              <div>
-                <label htmlFor="tf-scale" style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)', display: 'block', marginBottom: '0.2rem' }}>
-                  Scale a
-                </label>
-                <input id="tf-scale" className="input mono tabular" value={tfScale} onChange={(e) => setTfScale(e.target.value)} />
-              </div>
-              <div>
-                <label htmlFor="tf-shift" style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)', display: 'block', marginBottom: '0.2rem' }}>
-                  Shift t₀
-                </label>
-                <input id="tf-shift" className="input mono tabular" value={tfShift} onChange={(e) => setTfShift(e.target.value)} />
-              </div>
-            </div>
-
-            <div className="ui-sans" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.92rem', cursor: 'pointer', minHeight: '36px' }}>
                 <input
-                  type="checkbox"
-                  checked={tfReverse}
-                  onChange={(e) => setTfReverse(e.target.checked)}
+                  type="number"
+                  className="input mono tabular"
+                  placeholder="min"
+                  value={newParamMin}
+                  onChange={(e) => setNewParamMin(e.target.value)}
+                  aria-label="New parameter min"
                 />
-                Time-reverse ({activeSignal.domain === 'ct' ? 'x(-t)' : 'x[-n]'})
-              </label>
-              <button type="button" className="btn btn-sm btn-primary" onClick={handleApplyTransform}>
-                Apply Transform
-              </button>
-            </div>
+                <input
+                  type="number"
+                  className="input mono tabular"
+                  placeholder="max"
+                  value={newParamMax}
+                  onChange={(e) => setNewParamMax(e.target.value)}
+                  aria-label="New parameter max"
+                />
+                <button type="button" className="btn" onClick={handleAddParam} aria-label="Add parameter slider" style={{ padding: '0 0.75rem' }}>
+                  <Plus size={16} aria-hidden="true" />
+                </button>
+              </div>
+            </section>
 
-            <hr style={{ border: 'none', borderTop: '1px solid var(--border-hairline)', margin: '0.1rem 0' }} />
+            {/* Transform & Combine */}
+            <section className="lab-bench-section">
+              <h2 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 600 }}>Transform &amp; Combine</h2>
 
-            <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap' }}>
-              <select
-                className="select"
-                style={{ width: 'auto', flexShrink: 0 }}
-                value={combineOp}
-                onChange={(e) => setCombineOp(e.target.value as CombineOp)}
-                aria-label="Combine operation"
-              >
-                <option value="multiply">Multiply (·)</option>
-                <option value="add">Add (+)</option>
-              </select>
-              <input
-                className="input mono"
-                style={{ flex: '1 1 130px', minWidth: 0 }}
-                value={combineExpr}
-                onChange={(e) => setCombineExpr(e.target.value)}
-                placeholder="Second signal g(t)"
-                aria-label="Second signal expression"
-              />
-              <button type="button" className="btn btn-sm" onClick={handleCombine}>
-                Combine
-              </button>
-            </div>
-          </section>
+              <div className="ui-sans" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.5rem' }}>
+                <div>
+                  <label htmlFor="tf-amp" style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)', display: 'block', marginBottom: '0.2rem' }}>
+                    Amp A
+                  </label>
+                  <input id="tf-amp" className="input mono tabular" value={tfAmp} onChange={(e) => setTfAmp(e.target.value)} />
+                </div>
+                <div>
+                  <label htmlFor="tf-scale" style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)', display: 'block', marginBottom: '0.2rem' }}>
+                    Scale a
+                  </label>
+                  <input id="tf-scale" className="input mono tabular" value={tfScale} onChange={(e) => setTfScale(e.target.value)} />
+                </div>
+                <div>
+                  <label htmlFor="tf-shift" style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)', display: 'block', marginBottom: '0.2rem' }}>
+                    Shift t₀
+                  </label>
+                  <input id="tf-shift" className="input mono tabular" value={tfShift} onChange={(e) => setTfShift(e.target.value)} />
+                </div>
+              </div>
+
+              <div className="ui-sans" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.92rem', cursor: 'pointer', minHeight: '36px' }}>
+                  <input
+                    type="checkbox"
+                    checked={tfReverse}
+                    onChange={(e) => setTfReverse(e.target.checked)}
+                  />
+                  Time-reverse ({activeSignal.domain === 'ct' ? 'x(-t)' : 'x[-n]'})
+                </label>
+                <button type="button" className="btn btn-sm btn-primary" onClick={handleApplyTransform}>
+                  Apply Transform
+                </button>
+              </div>
+
+              <hr style={{ border: 'none', borderTop: '1px solid var(--border-hairline)', margin: '0.1rem 0' }} />
+
+              <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                <select
+                  className="select"
+                  style={{ width: 'auto', flexShrink: 0 }}
+                  value={combineOp}
+                  onChange={(e) => setCombineOp(e.target.value as CombineOp)}
+                  aria-label="Combine operation"
+                >
+                  <option value="multiply">Multiply (·)</option>
+                  <option value="add">Add (+)</option>
+                </select>
+                <input
+                  className="input mono"
+                  style={{ flex: '1 1 130px', minWidth: 0 }}
+                  value={combineExpr}
+                  onChange={(e) => setCombineExpr(e.target.value)}
+                  placeholder="Second signal g(t)"
+                  aria-label="Second signal expression"
+                />
+                <button type="button" className="btn btn-sm" onClick={handleCombine}>
+                  Combine
+                </button>
+              </div>
+            </section>
+          </div>
         </div>
 
         {/* Plot & Teaching Column */}
