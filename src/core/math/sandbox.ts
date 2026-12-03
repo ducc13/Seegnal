@@ -65,7 +65,7 @@ function kroneckerDelta(x: number): number {
 
 function disabledFn(name: string) {
   return () => {
-    throw new Error(`Function "${name}" is disabled in seegnal expressions.`);
+    throw new Error(`Function "${name}" is disabled in Seegnal expressions.`);
   };
 }
 

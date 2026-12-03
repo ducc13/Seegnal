@@ -1,6 +1,7 @@
-# seegnal — Project Rules & Conventions
+# Seegnal — Project Rules & Conventions
 
-This file records the engineering, mathematical, and pedagogical conventions for **seegnal** so all future sessions and contributors stay consistent.
+This file records the engineering, mathematical, and pedagogical conventions for **Seegnal** so all future sessions and contributors stay consistent.
+Before building or changing UI, read `DESIGN.md` and `PRODUCT.md`.
 
 ## Tech Stack & Architecture
 - **Frontend:** React + TypeScript + Vite (`base: '/Seegnal/'` in `vite.config.ts`), `HashRouter` for GitHub Pages compatibility.

@@ -12,6 +12,7 @@ declare module 'plotly.js-dist-min' {
       root: HTMLElement,
       opts: { format: string; width?: number; height?: number; filename?: string }
     ) => Promise<string>;
+    purge: (root: HTMLElement) => void;
   };
   export default Plotly;
 }

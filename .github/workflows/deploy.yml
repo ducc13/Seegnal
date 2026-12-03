@@ -1,4 +1,4 @@
-name: Deploy seegnal to GitHub Pages
+name: Deploy Seegnal to GitHub Pages
 
 on:
   push:

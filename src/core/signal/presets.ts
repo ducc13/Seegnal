@@ -20,10 +20,10 @@ export const SIGNAL_PRESETS: SignalDefinition[] = [
       title: 'Causal Damped Cosine',
       latex: String.raw`x(t) = e^{-a t}\cos(2\pi f t)\,u(t)`,
       whatsHappening:
-        'A unit step u(t) turns the signal on at t = 0, while the decaying exponential envelope e^{-at} shrinks the oscillation amplitude over time.',
+        'A unit step u(t) turns the signal on at t = 0, while the decaying exponential envelope exp(-a·t) shrinks the oscillation amplitude over time.',
       why: 'Multiplying by u(t) enforces causality (zero for t < 0). Increasing a narrows the time envelope—later you will see this widens its frequency spectrum!',
       whatToNotice:
-        'Notice the sharp jump at t = 0: seegnal breaks the line across the discontinuity instead of drawing a fake diagonal ramp.',
+        'Notice the sharp jump at t = 0: Seegnal breaks the line across the discontinuity instead of drawing a fake diagonal ramp.',
       misconception:
         'A damped sinusoid is NOT periodic—even though it oscillates, its energy is finite and its spectrum is continuous, not discrete harmonics.',
     },
@@ -51,7 +51,7 @@ export const SIGNAL_PRESETS: SignalDefinition[] = [
       whatToNotice:
         'At t = 0, sin(0)/0 is an indeterminate form, but the limit is 1, so x(0) = A.',
       misconception:
-        'Watch the convention: engineering textbooks sometimes define sinc(t) = sin(t)/t (unnormalized) vs sin(πt)/(πt) (normalized). seegnal uses the normalized form.',
+        'Watch the convention: engineering textbooks sometimes define sinc(t) = sin(t)/t (unnormalized) vs sin(πt)/(πt) (normalized). Seegnal uses the normalized form.',
     },
   },
   {
@@ -96,7 +96,7 @@ export const SIGNAL_PRESETS: SignalDefinition[] = [
       title: 'Windowed Complex Exponential',
       latex: String.raw`x(t) = e^{j 2\pi f t}\,\operatorname{rect}(t/4)`,
       whatsHappening:
-        'By Euler’s formula, e^{j2πft} = cos(2πft) + j·sin(2πft). Here it is windowed to [-2, 2].',
+        'By Euler’s formula, exp(j·2πft) = cos(2πft) + j·sin(2πft). Here it is windowed to [-2, 2].',
       why: 'Complex exponentials are eigenfunctions of LTI systems—their frequency never changes, only their magnitude and phase.',
       whatToNotice:
         'Toggle between Real/Imag and Magnitude/Phase: inside [-2, 2], the magnitude |x(t)| is constant (1) while the phase wraps linearly!',
@@ -143,7 +143,7 @@ export const SIGNAL_PRESETS: SignalDefinition[] = [
       latex: String.raw`x[n] = a^n\,u[n]`,
       whatsHappening:
         'Each sample at n ≥ 0 is a times the previous sample. For |a| < 1 it decays; for a < 0 it alternates sign.',
-      why: 'Geometric sequences are the discrete-time counterpart of exponentials e^{st}, and they govern Z-transform poles!',
+      why: 'Geometric sequences are the discrete-time counterpart of exponentials exp(s·t), and they govern Z-transform poles!',
       whatToNotice:
         'Try setting a = -0.85 to see sample-by-sample sign alternation, or |a| > 1 to see unstable growth.',
       misconception:

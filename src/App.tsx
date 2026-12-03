@@ -1,9 +1,24 @@
-import { HashRouter, Route, Routes } from 'react-router-dom';
+import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { SignalProvider } from './context/SignalContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ComingSoonPage } from './pages/ComingSoonPage';
+import { HomePage } from './pages/HomePage';
 import { PlaygroundPage } from './pages/PlaygroundPage';
+
+function HomeOrSharedSignalRedirect() {
+  const location = useLocation();
+  // Preserve legacy shared-signal links like `#/?s=...` by routing straight to `#/lab?s=...`
+  if (location.search && new URLSearchParams(location.search).has('s')) {
+    return <Navigate to={`/lab${location.search}`} replace />;
+  }
+  return <HomePage />;
+}
+
+function LegacyLabRedirect({ target }: { target: string }) {
+  const location = useLocation();
+  return <Navigate to={`${target}${location.search}`} replace />;
+}
 
 export function App() {
   return (
@@ -12,9 +27,12 @@ export function App() {
         <HashRouter>
           <Layout>
             <Routes>
-              <Route path="/" element={<PlaygroundPage />} />
+              <Route path="/" element={<HomeOrSharedSignalRedirect />} />
+              <Route path="/lab" element={<PlaygroundPage />} />
+              <Route path="/playground" element={<LegacyLabRedirect target="/lab" />} />
+
               <Route
-                path="/signals"
+                path="/lab/signals"
                 element={
                   <ComingSoonPage
                     title="CT & DT Signals"
@@ -23,7 +41,7 @@ export function App() {
                 }
               />
               <Route
-                path="/lti"
+                path="/lab/lti"
                 element={
                   <ComingSoonPage
                     title="LTI Systems"
@@ -32,7 +50,7 @@ export function App() {
                 }
               />
               <Route
-                path="/convolution"
+                path="/lab/convolution"
                 element={
                   <ComingSoonPage
                     title="Convolution"
@@ -41,7 +59,7 @@ export function App() {
                 }
               />
               <Route
-                path="/fourier-series"
+                path="/lab/fourier-series"
                 element={
                   <ComingSoonPage
                     title="Fourier Series"
@@ -50,7 +68,7 @@ export function App() {
                 }
               />
               <Route
-                path="/ctft"
+                path="/lab/ctft"
                 element={
                   <ComingSoonPage
                     title="Continuous-Time Fourier Transform (CTFT)"
@@ -59,7 +77,7 @@ export function App() {
                 }
               />
               <Route
-                path="/dtft"
+                path="/lab/dtft"
                 element={
                   <ComingSoonPage
                     title="Discrete-Time Fourier Transform (DTFT)"
@@ -68,7 +86,7 @@ export function App() {
                 }
               />
               <Route
-                path="/dft"
+                path="/lab/dft"
                 element={
                   <ComingSoonPage
                     title="DFT / FFT"
@@ -77,7 +95,7 @@ export function App() {
                 }
               />
               <Route
-                path="/sampling"
+                path="/lab/sampling"
                 element={
                   <ComingSoonPage
                     title="Sampling & Aliasing"
@@ -86,7 +104,7 @@ export function App() {
                 }
               />
               <Route
-                path="/z-transform"
+                path="/lab/z-transform"
                 element={
                   <ComingSoonPage
                     title="Z-Transform"
@@ -94,7 +112,19 @@ export function App() {
                   />
                 }
               />
-              <Route path="*" element={<PlaygroundPage />} />
+
+              {/* Legacy module route redirects */}
+              <Route path="/signals" element={<LegacyLabRedirect target="/lab/signals" />} />
+              <Route path="/lti" element={<LegacyLabRedirect target="/lab/lti" />} />
+              <Route path="/convolution" element={<LegacyLabRedirect target="/lab/convolution" />} />
+              <Route path="/fourier-series" element={<LegacyLabRedirect target="/lab/fourier-series" />} />
+              <Route path="/ctft" element={<LegacyLabRedirect target="/lab/ctft" />} />
+              <Route path="/dtft" element={<LegacyLabRedirect target="/lab/dtft" />} />
+              <Route path="/dft" element={<LegacyLabRedirect target="/lab/dft" />} />
+              <Route path="/sampling" element={<LegacyLabRedirect target="/lab/sampling" />} />
+              <Route path="/z-transform" element={<LegacyLabRedirect target="/lab/z-transform" />} />
+
+              <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Layout>
         </HashRouter>

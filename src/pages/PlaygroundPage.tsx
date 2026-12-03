@@ -4,7 +4,7 @@ import { ArrowRight, Check, Copy, Plus, Send, Sliders, Trash2 } from 'lucide-rea
 import { SignalPlot } from '../components/SignalPlot';
 import { TeachingPanel } from '../components/TeachingPanel';
 import { useSignalContext } from '../context/SignalContext';
-import { MAX_SAMPLES } from '../core/math/conventions';
+import { MAX_EXPR_LENGTH, MAX_SAMPLES } from '../core/math/conventions';
 import { evaluateSignal } from '../core/signal/evaluate';
 import { combineExpressions, transformExpression, type CombineOp } from '../core/signal/operations';
 import { SIGNAL_PRESETS } from '../core/signal/presets';
@@ -22,22 +22,18 @@ export function PlaygroundPage() {
   const [complexMode, setComplexMode] = useState<'re-im' | 'mag-phase'>('re-im');
   const [copiedLink, setCopiedLink] = useState(false);
 
-  // Transform controls
   const [tfAmp, setTfAmp] = useState('1');
   const [tfScale, setTfScale] = useState('1');
   const [tfShift, setTfShift] = useState('0');
   const [tfReverse, setTfReverse] = useState(false);
 
-  // Combine controls
   const [combineExpr, setCombineExpr] = useState('u(t)');
   const [combineOp, setCombineOp] = useState<CombineOp>('multiply');
 
-  // Add custom parameter slider
   const [newParamName, setNewParamName] = useState('');
   const [newParamMin, setNewParamMin] = useState('-5');
   const [newParamMax, setNewParamMax] = useState('5');
 
-  // Restore signal from URL hash query (?s=...) if present on load
   useEffect(() => {
     if (!location.search) return;
     const decoded = decodeSignalFromQuery(location.search);
@@ -50,7 +46,6 @@ export function PlaygroundPage() {
         metadata: undefined,
       });
     }
-    // Only decode on initial mount / search change
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.search]);
 
@@ -126,13 +121,13 @@ export function PlaygroundPage() {
 
   const handleCopyShareLink = async () => {
     const query = encodeSignalToQuery(activeSignal);
-    const url = `${window.location.origin}${window.location.pathname}#/?${query}`;
+    const url = `${window.location.origin}${window.location.pathname}#/lab?${query}`;
     try {
       await navigator.clipboard.writeText(url);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
     } catch {
-      window.location.hash = `#/?${query}`;
+      window.location.hash = `#/lab?${query}`;
     }
   };
 
@@ -144,8 +139,15 @@ export function PlaygroundPage() {
   const chips = activeSignal.domain === 'ct' ? QUICK_CHIPS_CT : QUICK_CHIPS_DT;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      {/* Presets & Share Bar */}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.5rem' }}>
+        <h1 style={{ margin: 0, fontSize: '1.65rem', fontWeight: 600 }}>Signal Playground</h1>
+        <span style={{ fontSize: '0.95rem', color: 'var(--text-secondary)' }}>
+          Type any continuous or discrete expression, adjust parameters live, and inspect the result.
+        </span>
+      </div>
+
+      {/* Top Toolbar: Presets + Share */}
       <div
         className="card"
         style={{
@@ -153,12 +155,12 @@ export function PlaygroundPage() {
           flexWrap: 'wrap',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: '0.6rem',
-          padding: '0.75rem 1rem',
+          gap: '0.7rem',
+          padding: '0.8rem 1rem',
         }}
       >
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.4rem' }}>
-          <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)', marginRight: '0.25rem' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
+          <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-muted)', marginRight: '0.2rem' }}>
             Presets:
           </span>
           {SIGNAL_PRESETS.map((preset) => {
@@ -181,22 +183,29 @@ export function PlaygroundPage() {
           })}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-          <button type="button" className="btn btn-sm" onClick={handleCopyShareLink}>
-            {copiedLink ? <Check size={14} style={{ color: 'var(--success-text)' }} /> : <Copy size={14} />}
-            {copiedLink ? 'Copied link!' : 'Share link'}
-          </button>
-        </div>
+        <button type="button" className="btn btn-sm" onClick={handleCopyShareLink}>
+          {copiedLink ? <Check size={14} style={{ color: 'var(--success-text)' }} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+          {copiedLink ? 'Copied link!' : 'Share link'}
+        </button>
       </div>
 
       <div className="playground-grid">
-        {/* Left Controls Column */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        {/* Controls Column */}
+        <div className="lab-controls-col">
           {/* Expression & Domain */}
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{ fontSize: '0.92rem', fontWeight: 600 }}>Signal Expression</span>
-              <div style={{ display: 'inline-flex', borderRadius: 6, overflow: 'hidden', border: '1px solid var(--border-strong)' }}>
+          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <h2 style={{ margin: 0, fontSize: '1.125rem', fontWeight: 600 }}>Signal Expression</h2>
+              <div
+                role="group"
+                aria-label="Signal domain"
+                style={{
+                  display: 'inline-flex',
+                  borderRadius: 'var(--r-sm)',
+                  overflow: 'hidden',
+                  border: '1px solid var(--border-strong)',
+                }}
+              >
                 <button
                   type="button"
                   className="btn btn-sm"
@@ -227,9 +236,14 @@ export function PlaygroundPage() {
             </div>
 
             <div>
-              <label htmlFor="signal-expr-input" style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.3rem' }}>
-                {activeSignal.domain === 'ct' ? 'x(t) =' : 'x[n] ='}
-              </label>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '0.35rem' }}>
+                <label htmlFor="signal-expr-input" style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+                  {activeSignal.domain === 'ct' ? 'x(t) =' : 'x[n] ='}
+                </label>
+                <span className="mono tabular" style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                  {activeSignal.expression.length}/{MAX_EXPR_LENGTH}
+                </span>
+              </div>
               <input
                 id="signal-expr-input"
                 className="input mono"
@@ -237,17 +251,18 @@ export function PlaygroundPage() {
                 onChange={(e) => updateSignal({ expression: e.target.value }, true)}
                 placeholder={activeSignal.domain === 'ct' ? 'e.g. exp(-t) * u(t)' : 'e.g. 0.8^n * u(n)'}
                 spellCheck={false}
+                autoCapitalize="none"
+                autoCorrect="off"
               />
             </div>
 
-            {/* Quick syntax chips */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
               {chips.map((chip) => (
                 <button
                   key={chip}
                   type="button"
                   className="btn btn-sm mono"
-                  style={{ fontSize: '0.73rem', padding: '0.2rem 0.45rem' }}
+                  style={{ fontSize: '0.8rem', padding: '0.25rem 0.55rem' }}
                   onClick={() =>
                     updateSignal(
                       {
@@ -267,16 +282,19 @@ export function PlaygroundPage() {
               <div
                 role="alert"
                 style={{
-                  padding: '0.6rem 0.75rem',
-                  borderRadius: 7,
+                  padding: '0.7rem 0.85rem',
+                  borderRadius: 'var(--r-sm)',
                   background: 'var(--error-bg)',
                   border: '1px solid var(--error-border)',
                   color: 'var(--error-text)',
-                  fontSize: '0.82rem',
-                  lineHeight: 1.45,
+                  fontSize: '0.92rem',
+                  lineHeight: 1.5,
+                  overflowWrap: 'anywhere',
                 }}
               >
-                <div><strong>Parse error:</strong> {evaluated.error.message}</div>
+                <div>
+                  <strong>Check syntax:</strong> {evaluated.error.message}
+                </div>
                 {evaluated.error.hint && <div style={{ marginTop: '0.25rem' }}>{evaluated.error.hint}</div>}
               </div>
             )}
@@ -285,56 +303,60 @@ export function PlaygroundPage() {
               <div
                 key={idx}
                 style={{
-                  padding: '0.55rem 0.7rem',
-                  borderRadius: 7,
+                  padding: '0.6rem 0.8rem',
+                  borderRadius: 'var(--r-sm)',
                   background: 'var(--warning-bg)',
                   border: '1px solid var(--warning-border)',
                   color: 'var(--warning-text)',
-                  fontSize: '0.8rem',
-                  lineHeight: 1.4,
+                  fontSize: '0.88rem',
+                  lineHeight: 1.45,
                 }}
               >
                 {w}
               </div>
             ))}
-          </div>
+          </section>
 
-          {/* Domain / Range Controls */}
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
-            <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>
+          {/* Range & Resolution */}
+          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 600 }}>
               {activeSignal.domain === 'ct' ? 'Time Range & Resolution' : 'Discrete Index Range'}
-            </span>
+            </h2>
 
             {activeSignal.domain === 'ct' ? (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.55rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.6rem' }}>
                 <div>
-                  <label htmlFor="t-min" style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>t min</label>
+                  <label htmlFor="t-min" style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.2rem' }}>
+                    t min
+                  </label>
                   <input
                     id="t-min"
                     type="number"
-                    className="input mono"
+                    className="input mono tabular"
                     value={activeSignal.tMin}
                     onChange={(e) => updateSignal({ tMin: Number(e.target.value) })}
                   />
                 </div>
                 <div>
-                  <label htmlFor="t-max" style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>t max</label>
+                  <label htmlFor="t-max" style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.2rem' }}>
+                    t max
+                  </label>
                   <input
                     id="t-max"
                     type="number"
-                    className="input mono"
+                    className="input mono tabular"
                     value={activeSignal.tMax}
                     onChange={(e) => updateSignal({ tMax: Number(e.target.value) })}
                   />
                 </div>
                 <div>
-                  <label htmlFor="num-samples" style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                    Points (≤{MAX_SAMPLES})
+                  <label htmlFor="num-samples" style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.2rem' }}>
+                    Points (≤{MAX_SAMPLES.toLocaleString()})
                   </label>
                   <input
                     id="num-samples"
                     type="number"
-                    className="input mono"
+                    className="input mono tabular"
                     min={10}
                     max={MAX_SAMPLES + 5000}
                     step={100}
@@ -344,24 +366,28 @@ export function PlaygroundPage() {
                 </div>
               </div>
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.55rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.6rem' }}>
                 <div>
-                  <label htmlFor="n-min" style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>n min</label>
+                  <label htmlFor="n-min" style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.2rem' }}>
+                    n min
+                  </label>
                   <input
                     id="n-min"
                     type="number"
-                    className="input mono"
+                    className="input mono tabular"
                     step={1}
                     value={activeSignal.nMin}
                     onChange={(e) => updateSignal({ nMin: Number(e.target.value) })}
                   />
                 </div>
                 <div>
-                  <label htmlFor="n-max" style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>n max</label>
+                  <label htmlFor="n-max" style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.2rem' }}>
+                    n max
+                  </label>
                   <input
                     id="n-max"
                     type="number"
-                    className="input mono"
+                    className="input mono tabular"
                     step={1}
                     value={activeSignal.nMax}
                     onChange={(e) => updateSignal({ nMax: Number(e.target.value) })}
@@ -369,55 +395,57 @@ export function PlaygroundPage() {
                 </div>
               </div>
             )}
-          </div>
+          </section>
 
           {/* Parameter Sliders */}
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <Sliders size={15} style={{ color: 'var(--accent)' }} />
-              <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>Parameter Sliders</span>
+          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+              <Sliders size={16} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+              <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 600 }}>Parameter Sliders</h2>
             </div>
 
             {activeSignal.params.length === 0 && (
-              <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                No parameters defined. Add a parameter (e.g. <code className="mono">a</code> or <code className="mono">f</code>) to control it with a slider.
+              <p style={{ margin: 0, fontSize: '0.92rem', color: 'var(--text-muted)' }}>
+                No parameters defined. Add a symbol (like <code className="mono">a</code> or <code className="mono">f</code>) below to scrub it live.
               </p>
             )}
 
             {activeSignal.params.map((p) => (
-              <div key={p.name} style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem' }}>
-                  <span>
+              <div key={p.name} style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                  <label htmlFor={`param-${p.name}`} style={{ fontSize: '0.92rem', minWidth: 0, overflowWrap: 'anywhere' }}>
                     <strong className="mono">{p.name}</strong>
                     {p.label && p.label !== p.name ? ` — ${p.label}` : ''}
-                  </span>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                    <span className="mono" style={{ color: 'var(--accent)' }}>{p.value}</span>
+                  </label>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
+                    <span className="mono tabular" style={{ color: 'var(--accent)', fontWeight: 600 }}>
+                      {p.value}
+                    </span>
                     <button
                       type="button"
                       className="btn btn-sm"
-                      style={{ padding: '0.15rem 0.3rem', border: 'none', background: 'transparent' }}
+                      style={{ minHeight: '34px', padding: '0.2rem 0.4rem', border: 'none', background: 'transparent' }}
                       onClick={() => handleRemoveParam(p.name)}
                       aria-label={`Remove parameter ${p.name}`}
                     >
-                      <Trash2 size={13} />
+                      <Trash2 size={14} aria-hidden="true" />
                     </button>
                   </div>
                 </div>
                 <input
+                  id={`param-${p.name}`}
                   type="range"
                   min={p.min}
                   max={p.max}
                   step={p.step}
                   value={p.value}
-                  aria-label={p.label || p.name}
                   onChange={(e) => handleParamValueChange(p.name, Number(e.target.value))}
-                  style={{ width: '100%', accentColor: 'var(--accent)' }}
+                  style={{ width: '100%', accentColor: 'var(--accent)', minHeight: '26px', cursor: 'pointer' }}
                 />
               </div>
             ))}
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 0.7fr 0.7fr auto', gap: '0.4rem', marginTop: '0.2rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.2fr) minmax(0, 0.8fr) minmax(0, 0.8fr) auto', gap: '0.45rem', marginTop: '0.25rem' }}>
               <input
                 className="input mono"
                 placeholder="name"
@@ -427,7 +455,7 @@ export function PlaygroundPage() {
               />
               <input
                 type="number"
-                className="input mono"
+                className="input mono tabular"
                 placeholder="min"
                 value={newParamMin}
                 onChange={(e) => setNewParamMin(e.target.value)}
@@ -435,39 +463,45 @@ export function PlaygroundPage() {
               />
               <input
                 type="number"
-                className="input mono"
+                className="input mono tabular"
                 placeholder="max"
                 value={newParamMax}
                 onChange={(e) => setNewParamMax(e.target.value)}
                 aria-label="New parameter max"
               />
-              <button type="button" className="btn btn-sm" onClick={handleAddParam} title="Add parameter slider">
-                <Plus size={14} />
+              <button type="button" className="btn" onClick={handleAddParam} aria-label="Add parameter slider" style={{ padding: '0 0.75rem' }}>
+                <Plus size={16} aria-hidden="true" />
               </button>
             </div>
-          </div>
+          </section>
 
           {/* Transform & Combine */}
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
-            <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>Transform &amp; Combine</span>
+          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+            <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 600 }}>Transform &amp; Combine</h2>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.45rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.5rem' }}>
               <div>
-                <label style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>Amp A</label>
-                <input className="input mono" value={tfAmp} onChange={(e) => setTfAmp(e.target.value)} />
+                <label htmlFor="tf-amp" style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.2rem' }}>
+                  Amp A
+                </label>
+                <input id="tf-amp" className="input mono tabular" value={tfAmp} onChange={(e) => setTfAmp(e.target.value)} />
               </div>
               <div>
-                <label style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>Scale a</label>
-                <input className="input mono" value={tfScale} onChange={(e) => setTfScale(e.target.value)} />
+                <label htmlFor="tf-scale" style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.2rem' }}>
+                  Scale a
+                </label>
+                <input id="tf-scale" className="input mono tabular" value={tfScale} onChange={(e) => setTfScale(e.target.value)} />
               </div>
               <div>
-                <label style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>Shift t₀</label>
-                <input className="input mono" value={tfShift} onChange={(e) => setTfShift(e.target.value)} />
+                <label htmlFor="tf-shift" style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.2rem' }}>
+                  Shift t₀
+                </label>
+                <input id="tf-shift" className="input mono tabular" value={tfShift} onChange={(e) => setTfShift(e.target.value)} />
               </div>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.82rem', cursor: 'pointer' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.92rem', cursor: 'pointer', minHeight: '36px' }}>
                 <input
                   type="checkbox"
                   checked={tfReverse}
@@ -482,10 +516,10 @@ export function PlaygroundPage() {
 
             <hr style={{ border: 'none', borderTop: '1px solid var(--border-subtle)', margin: '0.1rem 0' }} />
 
-            <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap' }}>
               <select
                 className="select"
-                style={{ width: 'auto' }}
+                style={{ width: 'auto', flexShrink: 0 }}
                 value={combineOp}
                 onChange={(e) => setCombineOp(e.target.value as CombineOp)}
                 aria-label="Combine operation"
@@ -495,6 +529,7 @@ export function PlaygroundPage() {
               </select>
               <input
                 className="input mono"
+                style={{ flex: '1 1 130px', minWidth: 0 }}
                 value={combineExpr}
                 onChange={(e) => setCombineExpr(e.target.value)}
                 placeholder="Second signal g(t)"
@@ -504,11 +539,11 @@ export function PlaygroundPage() {
                 Combine
               </button>
             </div>
-          </div>
+          </section>
         </div>
 
-        {/* Right Plot & Teaching Column */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        {/* Plot & Teaching Column */}
+        <div className="lab-plot-col">
           <SignalPlot
             evaluated={evaluated}
             complexMode={complexMode}
@@ -523,26 +558,26 @@ export function PlaygroundPage() {
               flexWrap: 'wrap',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: '0.6rem',
-              padding: '0.7rem 1rem',
+              gap: '0.7rem',
+              padding: '0.8rem 1rem',
             }}
           >
-            <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-              <Send size={14} style={{ color: 'var(--accent)' }} />
+            <span style={{ fontSize: '0.92rem', color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+              <Send size={15} style={{ color: 'var(--accent)', flexShrink: 0 }} aria-hidden="true" />
               Send this signal to another module:
             </span>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
-              <button type="button" className="btn btn-sm" onClick={() => handleSendTo('/convolution', 'Convolution')}>
-                Convolution <ArrowRight size={13} />
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+              <button type="button" className="btn btn-sm" onClick={() => handleSendTo('/lab/convolution', 'Convolution')}>
+                Convolution <ArrowRight size={13} aria-hidden="true" />
               </button>
-              <button type="button" className="btn btn-sm" onClick={() => handleSendTo('/ctft', 'CTFT')}>
-                Fourier (CTFT) <ArrowRight size={13} />
+              <button type="button" className="btn btn-sm" onClick={() => handleSendTo('/lab/ctft', 'CTFT')}>
+                Fourier (CTFT) <ArrowRight size={13} aria-hidden="true" />
               </button>
-              <button type="button" className="btn btn-sm" onClick={() => handleSendTo('/dft', 'DFT / FFT')}>
-                DFT / FFT <ArrowRight size={13} />
+              <button type="button" className="btn btn-sm" onClick={() => handleSendTo('/lab/dft', 'DFT / FFT')}>
+                DFT / FFT <ArrowRight size={13} aria-hidden="true" />
               </button>
-              <button type="button" className="btn btn-sm" onClick={() => handleSendTo('/sampling', 'Sampling')}>
-                Sampling <ArrowRight size={13} />
+              <button type="button" className="btn btn-sm" onClick={() => handleSendTo('/lab/sampling', 'Sampling')}>
+                Sampling <ArrowRight size={13} aria-hidden="true" />
               </button>
             </div>
           </div>

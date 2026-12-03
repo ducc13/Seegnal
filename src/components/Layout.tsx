@@ -1,78 +1,185 @@
 import type { ReactNode } from 'react';
-import { NavLink } from 'react-router-dom';
-import { Moon, Sun, Waves } from 'lucide-react';
+import { NavLink, useLocation } from 'react-router-dom';
+import { ExternalLink, Moon, Sun } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 
-export const SYLLABUS_MODULES = [
-  { path: '/', label: 'Signal Playground', active: true },
-  { path: '/signals', label: 'CT / DT Signals', active: false },
-  { path: '/lti', label: 'LTI Systems', active: false },
-  { path: '/convolution', label: 'Convolution', active: false },
-  { path: '/fourier-series', label: 'Fourier Series', active: false },
-  { path: '/ctft', label: 'CTFT', active: false },
-  { path: '/dtft', label: 'DTFT', active: false },
-  { path: '/dft', label: 'DFT / FFT', active: false },
-  { path: '/sampling', label: 'Sampling', active: false },
-  { path: '/z-transform', label: 'Z-Transform', active: false },
+export const GITHUB_REPO_URL = 'https://github.com/ducc13/Seegnal';
+export const LICENSE_URL = 'https://github.com/ducc13/Seegnal/blob/main/LICENSE';
+
+export interface SyllabusModule {
+  path: string;
+  label: string;
+  active: boolean;
+  summary: string;
+}
+
+export const SYLLABUS_MODULES: SyllabusModule[] = [
+  {
+    path: '/lab',
+    label: 'Signal Playground',
+    active: true,
+    summary: 'Type any CT or DT expression, scrub parameters, transform, combine, and export.',
+  },
+  {
+    path: '/lab/signals',
+    label: 'CT / DT Signals',
+    active: false,
+    summary: 'Elementary signals, even/odd decomposition, energy vs. power, and time transformations.',
+  },
+  {
+    path: '/lab/lti',
+    label: 'LTI Systems',
+    active: false,
+    summary: 'Test linearity, time-invariance, causality, and BIBO stability interactively.',
+  },
+  {
+    path: '/lab/convolution',
+    label: 'Convolution',
+    active: false,
+    summary: 'Step-by-step animated flip, shift, multiply, and integrate/sum.',
+  },
+  {
+    path: '/lab/fourier-series',
+    label: 'Fourier Series',
+    active: false,
+    summary: 'Synthesize periodic signals harmonic by harmonic and inspect Gibbs phenomenon.',
+  },
+  {
+    path: '/lab/ctft',
+    label: 'CTFT',
+    active: false,
+    summary: 'Compare analytic Fourier transform pairs with finite-window approximations.',
+  },
+  {
+    path: '/lab/dtft',
+    label: 'DTFT',
+    active: false,
+    summary: 'Explore 2π-periodic continuous frequency spectra of discrete sequences.',
+  },
+  {
+    path: '/lab/dft',
+    label: 'DFT / FFT',
+    active: false,
+    summary: 'See why FFT output is not the CTFT: spectral leakage, zero-padding, and windows.',
+  },
+  {
+    path: '/lab/sampling',
+    label: 'Sampling',
+    active: false,
+    summary: 'Sample continuous signals above and below Nyquist and observe aliasing live.',
+  },
+  {
+    path: '/lab/z-transform',
+    label: 'Z-Transform',
+    active: false,
+    summary: 'Drag poles and zeros on the z-plane and watch stability and response change.',
+  },
 ];
+
+function SeegnalMark() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="1.5" y="1.5" width="21" height="21" rx="5" stroke="currentColor" strokeOpacity="0.24" strokeWidth="1.5" />
+      <path
+        d="M4 12h3l2.2-5.5L12 17.5l2.8-9L17 12h3"
+        stroke="var(--accent)"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 export function Layout({ children }: { children: ReactNode }) {
   const { theme, toggleTheme } = useTheme();
+  const location = useLocation();
+  const isLabRoute = location.pathname.startsWith('/lab');
 
   return (
     <div className="app-shell">
-      <header className="topbar">
-        <NavLink to="/" className="brand" aria-label="seegnal home">
-          <Waves size={22} style={{ color: 'var(--accent)', alignSelf: 'center' }} />
-          <span className="brand-name">
-            see<span>gnal</span>
-          </span>
-          <span className="brand-tagline">See your signals.</span>
-        </NavLink>
+      <a className="skip-link" href="#main-content">
+        Skip to content
+      </a>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={toggleTheme}
-            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-          >
-            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-            <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
-          </button>
+      <header className="topbar">
+        <div className={`topbar-inner${isLabRoute ? ' lab-wide' : ''}`}>
+          <NavLink to="/" className="brand" aria-label="Seegnal home">
+            <SeegnalMark />
+            <span className="brand-name">
+              See<span>gnal</span>
+            </span>
+          </NavLink>
+
+          <nav className="top-nav-links" aria-label="Primary navigation">
+            <NavLink to="/" end className={({ isActive }) => `top-nav-link${isActive ? ' active' : ''}`}>
+              Home
+            </NavLink>
+            <NavLink
+              to="/lab"
+              className={() => `top-nav-link${isLabRoute ? ' active' : ''}`}
+            >
+              Lab
+            </NavLink>
+            <a
+              href={GITHUB_REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="top-nav-link"
+            >
+              <span>GitHub</span>
+              <ExternalLink size={14} aria-hidden="true" />
+            </a>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={toggleTheme}
+                aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+                style={{ marginLeft: '0.2rem' }}
+              >
+                {theme === 'dark' ? <Sun size={15} aria-hidden="true" /> : <Moon size={15} aria-hidden="true" />}
+                <span className="theme-label">{theme === 'dark' ? 'Light' : 'Dark'}</span>
+              </button>
+          </nav>
         </div>
       </header>
 
-      <nav className="nav-strip" aria-label="Syllabus modules">
-        {SYLLABUS_MODULES.map((mod) => (
-          <NavLink
-            key={mod.path}
-            to={mod.path}
-            end={mod.path === '/'}
-            className={({ isActive }) => `nav-pill${isActive ? ' active' : ''}`}
-          >
-            <span>{mod.label}</span>
-            {!mod.active && <span className="soon-dot">soon</span>}
-          </NavLink>
-        ))}
-      </nav>
+      {isLabRoute && (
+        <nav className="lab-nav-strip" aria-label="Lab modules">
+          <div className="lab-nav-inner">
+            {SYLLABUS_MODULES.map((mod) => (
+              <NavLink
+                key={mod.path}
+                to={mod.path}
+                end={mod.path === '/lab'}
+                className={({ isActive }) => `nav-pill${isActive ? ' active' : ''}`}
+              >
+                <span>{mod.label}</span>
+                {!mod.active && <span className="soon-badge">coming soon</span>}
+              </NavLink>
+            ))}
+          </div>
+        </nav>
+      )}
 
-      <main className="main-content">{children}</main>
+      <main id="main-content" className={isLabRoute ? 'lab-main' : 'home-page'}>
+        {children}
+      </main>
 
-      <footer
-        style={{
-          padding: '0.9rem 1.25rem',
-          borderTop: '1px solid var(--border-subtle)',
-          fontSize: '0.78rem',
-          color: 'var(--text-muted)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '0.5rem',
-        }}
-      >
-        <span>seegnal — open-source Signals &amp; Systems intuition lab (MIT License)</span>
-        <span>100% client-side · no accounts · no eval()</span>
+      <footer className="site-footer">
+        <div className={`site-footer-inner${isLabRoute ? ' lab-wide' : ''}`}>
+          <span>
+            <strong>Seegnal</strong> — See your signals. · 100% client-side, no accounts, no <code className="mono">eval()</code>
+          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', flexWrap: 'wrap' }}>
+            <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer" className="text-link">
+              GitHub Repository
+            </a>
+            <a href={LICENSE_URL} target="_blank" rel="noopener noreferrer" className="text-link">
+              MIT License
+            </a>
+          </div>
+        </div>
       </footer>
     </div>
   );
