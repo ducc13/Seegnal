@@ -140,9 +140,9 @@ Flat tonal layering with crisp 1px structural hairlines rather than heavy drop s
 
 ## Learned Taste & User Corrections
 
-- **Brand casing uses `Seegnal` across `<title>`, navbar, footer, docs, and exported filenames; lowercase `seegnal` appears only in the homepage hero wordmark.**
-  Why: keeps the site title and product identity consistent across browser tabs, links, and exports while preserving the lower-case wordmark requested for the hero.
-  <!-- 2026-12-02: "in the website title make it Seegnal and not seegnal please and everywhere else too" / 2026-12-03: "a hero with the name 'seegnal' and tagline 'See your signals.'" -->
+- **Brand casing is always `Seegnal` (capital `S`) everywhere (`<title>`, hero wordmark, navbar, footer, docs, and exported filenames)—never lowercase `seegnal` in UI copy.**
+  Why: keeps the product identity unified across every surface without mixing `seegnal` and `Seegnal`.
+  <!-- 2026-12-04: "make it \"Seegnal\" and not \"seegnal\" everywhere please, and push and commit again please" -->
 
 - **Lab-instrument restraint over marketing/dashboard tropes: never add fake stats, fake testimonials, stock photography, or decorative gradients; use live `evaluateSignal` plots as visuals.**
   Why: engineering students trust an honest, focused lab tool rather than invented proof or noisy dashboard chrome.

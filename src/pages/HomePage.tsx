@@ -39,7 +39,7 @@ export function HomePage() {
         <div className="wrap hero-grid">
           <div className="hero-enter">
             <h1 id="hero-heading" className="hero-wordmark">
-              see<span>gnal</span>
+              See<span>gnal</span>
             </h1>
             <p className="hero-tagline">See your signals.</p>
             <p className="hero-copy">

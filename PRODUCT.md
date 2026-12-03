@@ -32,7 +32,7 @@ Static web application deployed on GitHub Pages (`https://ducc13.github.io/Seegn
 
 ## Brand Commitments
 
-- Brand name: **Seegnal** (hero wordmark displays lowercase **seegnal** with tagline **"See your signals."**).
+- Brand name: **Seegnal** with tagline **"See your signals."**.
 - Author voice: calm, precise, curious—written like a lab instrument built by a fellow student, never corporate hype.
 - Honesty rule: no fake testimonials, fake user counts, fake metrics, or stock photographs. Real live plots serve as all product visuals.
 - License: MIT.
