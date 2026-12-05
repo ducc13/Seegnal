@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Download, Table } from 'lucide-react';
+import { Download, Lock, Maximize2, Table, Unlock } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { splitAtDiscontinuities } from '../core/signal/evaluate';
 import type { EvaluatedSignal } from '../core/signal/types';
@@ -19,14 +19,98 @@ function readCssToken(name: string, fallback: string): string {
   return val || fallback;
 }
 
+/**
+ * Compute a stable vertical range with headroom so parameter slider drags
+ * animate the waveform itself against fixed axes rather than rescaling the ticks.
+ */
+function computeStableYRange(evaluated: EvaluatedSignal, complexMode: 're-im' | 'mag-phase'): [number, number] | undefined {
+  const { re, im, diracs, isComplex } = evaluated;
+  const vals: number[] = [];
+
+  if (!isComplex) {
+    for (const v of re) {
+      if (Number.isFinite(v)) vals.push(v);
+    }
+  } else if (complexMode === 're-im') {
+    for (const v of re) {
+      if (Number.isFinite(v)) vals.push(v);
+    }
+    for (const v of im) {
+      if (Number.isFinite(v)) vals.push(v);
+    }
+  } else {
+    for (let i = 0; i < re.length; i++) {
+      if (Number.isFinite(re[i]) && Number.isFinite(im[i])) {
+        vals.push(Math.hypot(re[i], im[i]));
+      }
+    }
+  }
+
+  for (const d of diracs) {
+    if (Number.isFinite(d.weight)) vals.push(0, d.weight);
+  }
+
+  if (vals.length === 0) return undefined;
+
+  let yMin = Infinity;
+  let yMax = -Infinity;
+  for (const v of vals) {
+    if (v < yMin) yMin = v;
+    if (v > yMax) yMax = v;
+  }
+
+  const headFactor = diracs.length > 0 ? 0.22 : 0.15;
+  const span = yMax - yMin;
+
+  if (span < 1e-9) {
+    const pad = Math.max(1, Math.abs(yMax) * 0.2);
+    return [yMin - pad, yMax + pad];
+  }
+
+  // Symmetrize around zero for genuine bipolar oscillations (e.g. damped cosines, sinc)
+  if (yMin < 0 && yMax > 0) {
+    const small = Math.min(Math.abs(yMin), Math.abs(yMax));
+    const large = Math.max(Math.abs(yMin), Math.abs(yMax));
+    if (small / large >= 0.15) {
+      const bound = large * (1 + headFactor);
+      return [-bound, bound];
+    }
+  }
+
+  if (yMin >= 0 && yMin <= span * 0.05) {
+    return [-yMax * 0.12, yMax * (1 + headFactor)];
+  }
+
+  const pad = span * headFactor;
+  return [yMin - pad, yMax + pad];
+}
+
 export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: SignalPlotProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const plotlyRef = useRef<PlotlyInstance | null>(null);
   const [loadingPlot, setLoadingPlot] = useState(true);
   const [showSampleTable, setShowSampleTable] = useState(false);
+  const [lockAxes, setLockAxes] = useState(true);
+  const [fitRevision, setFitRevision] = useState(0);
   const { theme } = useTheme();
 
   const hasValidSamples = !evaluated.error && evaluated.xValues.length > 0;
+
+  // Re-baseline locked axes only when signal identity/domain/bounds/view-mode change (not on slider scrubs)
+  const structureKey = `${evaluated.definition.domain}|${evaluated.definition.expression}|${evaluated.definition.tMin}|${evaluated.definition.tMax}|${evaluated.definition.nMin}|${evaluated.definition.nMax}|${complexMode}`;
+  const lockedRangeRef = useRef<{ key: string; range: [number, number] | undefined }>({
+    key: '',
+    range: undefined,
+  });
+
+  if (hasValidSamples && lockedRangeRef.current.key !== `${structureKey}|${fitRevision}`) {
+    lockedRangeRef.current = {
+      key: `${structureKey}|${fitRevision}`,
+      range: computeStableYRange(evaluated, complexMode),
+    };
+  }
+
+  const activeYRange = lockAxes ? lockedRangeRef.current.range : undefined;
 
   useEffect(() => {
     if (!hasValidSamples) {
@@ -47,7 +131,7 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
       setLoadingPlot(false);
 
       const Plotly = plotlyRef.current;
-      const gridColor = readCssToken('--grid-minor', '#cfdcd9');
+      const gridColor = readCssToken('--grid-major', '#c8d5d1');
       const inkColor = readCssToken('--ink', '#1f2430');
       const inputPen = readCssToken('--pen-input', '#1d4e89');
       const outputPen = readCssToken('--pen-output', '#c8452b');
@@ -197,9 +281,13 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
         }
       }
 
+      const xRange: [number, number] =
+        definition.domain === 'ct' ? [definition.tMin, definition.tMax] : [definition.nMin - 0.5, definition.nMax + 0.5];
+
       const layout: Record<string, unknown> = {
         paper_bgcolor: 'rgba(0,0,0,0)',
         plot_bgcolor: 'rgba(0,0,0,0)',
+        uirevision: `${structureKey}|${fitRevision}|${lockAxes ? 'locked' : 'auto'}`,
         margin: {
           l: 54,
           r: isComplex && complexMode === 'mag-phase' ? 56 : 18,
@@ -209,6 +297,8 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
         font: { color: inkColor, family: 'Source Serif 4, Georgia, serif', size: 13 },
         xaxis: {
           title: definition.domain === 'ct' ? 't (time)' : 'n (sample index)',
+          range: xRange,
+          autorange: false,
           gridcolor: gridColor,
           zerolinecolor: inkColor,
           zerolinewidth: 1.4,
@@ -216,6 +306,7 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
         },
         yaxis: {
           title: definition.domain === 'ct' ? 'x(t)' : 'x[n]',
+          ...(activeYRange ? { range: activeYRange, autorange: false } : { autorange: true }),
           gridcolor: gridColor,
           zerolinecolor: inkColor,
           zerolinewidth: 1.4,
@@ -250,7 +341,7 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
     return () => {
       cancelled = true;
     };
-  }, [evaluated, complexMode, theme, hasValidSamples]);
+  }, [evaluated, complexMode, theme, hasValidSamples, lockAxes, activeYRange, structureKey, fitRevision]);
 
   const tableRows = useMemo(() => {
     if (!hasValidSamples) return [];
@@ -373,6 +464,40 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
                 |Mag| / ∠Phase
               </button>
             </div>
+          )}
+
+          <button
+            type="button"
+            className="btn btn-sm"
+            aria-pressed={lockAxes}
+            style={{
+              background: lockAxes ? 'var(--pen-input-wash)' : undefined,
+              borderColor: lockAxes ? 'var(--pen-input)' : undefined,
+              color: lockAxes ? 'var(--pen-input)' : undefined,
+            }}
+            onClick={() => setLockAxes((v) => !v)}
+            disabled={!hasValidSamples}
+            title={
+              lockAxes
+                ? 'Axes stay fixed while dragging parameter sliders (click to allow auto-rescaling)'
+                : 'Auto-scale Y-axis on every change (click to lock axes while scrubbing)'
+            }
+          >
+            {lockAxes ? <Lock size={14} aria-hidden="true" /> : <Unlock size={14} aria-hidden="true" />}
+            {lockAxes ? 'Lock Y' : 'Auto Y'}
+          </button>
+
+          {lockAxes && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setFitRevision((n) => n + 1)}
+              disabled={!hasValidSamples}
+              title="Re-fit locked Y-axis bounds to the current signal"
+            >
+              <Maximize2 size={14} aria-hidden="true" />
+              Fit Y
+            </button>
           )}
 
           <button

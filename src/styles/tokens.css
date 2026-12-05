@@ -17,10 +17,10 @@
   --grid-cell: 20px;
   --grid-major-cell: 100px;
 
-  /* Layout metrics */
-  --nav-h: 64px;
-  --wrap-max: 1180px;
-  --lab-max: 1420px;
+  /* Layout metrics (aligned to 20px graph paper cell rhythm) */
+  --nav-h: 60px;
+  --wrap-max: 1200px;
+  --lab-max: 1400px;
 }
 
 /* Light mode (default): warm off-white graph paper & blue-black ink */
@@ -33,16 +33,16 @@
   --paper-card: #faf6ec;
   --paper-inset: #ede6d6;
 
-  /* Graph paper grid (pale blue-green minor, darker major every 5 cells) */
-  --grid-minor: #cfdcd9;
-  --grid-major: #b2c6c2;
+  /* Graph paper grid (quiet pale blue-green minor, softer major every 5 cells) */
+  --grid-minor: #dde4df;
+  --grid-major: #c8d5d1;
 
-  /* Ink & borders */
+  /* Ink & borders (distinctly crisper than background grid lines) */
   --ink: #1f2430;
   --ink-secondary: #434c5e;
   --ink-muted: #525c70;
-  --border-hairline: #c5beb0;
-  --border-strong: #878d99;
+  --border-hairline: #b6afa1;
+  --border-strong: #828894;
 
   /* Three fixed pen colours */
   /* 1. Input signal pen: deep ink blue */
@@ -76,16 +76,16 @@
   --paper-card: #1f242e;
   --paper-inset: #13161d;
 
-  /* Subtle cool slate-blue graph grid */
-  --grid-minor: #252c38;
-  --grid-major: #323b4b;
+  /* Subtle cool slate-blue graph grid (recedes cleanly behind ruled sheets) */
+  --grid-minor: #202632;
+  --grid-major: #293242;
 
   /* Crisp cool paper ink & ruled borders */
   --ink: #edf1f7;
   --ink-secondary: #bcc6d6;
   --ink-muted: #96a3b8;
-  --border-hairline: #343d4d;
-  --border-strong: #5d697e;
+  --border-hairline: #3c4759;
+  --border-strong: #637086;
 
   /* Lightened three pen colours for dark paper contrast */
   --pen-input: #79b4f2;

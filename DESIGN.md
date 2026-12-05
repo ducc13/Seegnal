@@ -4,8 +4,8 @@ description: "See your signals! Graph paper / lab notebook design system for an 
 colors:
   paper-light: "#f4efe3"
   paper-card-light: "#faf6ec"
-  grid-minor-light: "#cfdcd9"
-  grid-major-light: "#b2c6c2"
+  grid-minor-light: "#dde4df"
+  grid-major-light: "#c8d5d1"
   ink-light: "#1f2430"
   ink-secondary-light: "#434c5e"
   pen-input-light: "#1d4e89"
@@ -13,8 +13,8 @@ colors:
   pen-highlight-solid: "#f2d45c"
   paper-dark: "#181c24"
   paper-card-dark: "#1f242e"
-  grid-minor-dark: "#252c38"
-  grid-major-dark: "#323b4b"
+  grid-minor-dark: "#202632"
+  grid-major-dark: "#293242"
   ink-dark: "#edf1f7"
   ink-secondary-dark: "#bcc6d6"
   pen-input-dark: "#79b4f2"
@@ -102,8 +102,8 @@ Seegnal looks and feels like a student's well-kept engineering notebook rather t
 
 All color variables live in `src/styles/tokens.css`.
 
-- **Paper & Grid (Light default):** Warm cream `#F4EFE3` (`--paper`), ruled with `#CFDCD9` minor 20px cells and `#B2C6C2` major lines every 5 cells (100px). Notebook sheets use `#FAF6EC` (`--paper-card`).
-- **Night Notebook (Dark mode):** Cool bluish charcoal-slate `#181C24` (`--paper`), faint `#252C38` / `#323B4B` grid, cool paper ink `#EDF1F7`, and lightened pen colors—never mechanically inverted and never saturated bright navy.
+- **Paper & Grid (Light default):** Warm cream `#F4EFE3` (`--paper`), ruled with quiet `#DDE4DF` minor 20px cells and `#C8D5D1` major lines every 5 cells (100px) so `#B6AFA1` sheet borders stay clearly crisper than paper ruling. Notebook sheets use `#FAF6EC` (`--paper-card`).
+- **Night Notebook (Dark mode):** Cool bluish charcoal-slate `#181C24` (`--paper`), quiet `#202632` / `#293242` grid behind `#3C4759` sheet borders, cool paper ink `#EDF1F7`, and lightened pen colors—never mechanically inverted and never saturated bright navy.
 - **Fixed Three-Pen Meaning:**
   1. **Input Signal Pen (`--pen-input`):** Deep ink blue (`#1D4E89` light / `#79B4F2` dark) for primary CTAs, `x(t)` / `x[n]` / `Re{x}` / `|x|` curves, active nav states, and `WHY:` callouts.
   2. **Output / Impulse Pen (`--pen-output`):** Vermilion (`#C8452B` light / `#EF8269` dark; `#962814` / `#F59B87` for small text) for `Im{x}`, `∠Phase`, Dirac `δ(t)` impulse arrows, handwritten margin notes, and syntax errors.

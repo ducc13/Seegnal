@@ -22,7 +22,8 @@ body,
   -webkit-font-smoothing: antialiased;
 }
 
-/* CSS Graph Paper: fixed 20px square cells with major ruling every 5 cells (100px) */
+/* CSS Graph Paper: fixed 20px square cells with major ruling every 5 cells (100px).
+   Centered horizontally on desktop to match centered 1200px/1400px grids; left-anchored below 1200px. */
 body {
   background-color: var(--paper);
   background-image:
@@ -35,7 +36,11 @@ body {
     var(--grid-major-cell) var(--grid-major-cell),
     var(--grid-cell) var(--grid-cell),
     var(--grid-cell) var(--grid-cell);
-  background-position: -1px -1px;
+  background-position:
+    calc(50% + 50px) 0,
+    calc(50% + 50px) 0,
+    calc(50% + 10px) 0,
+    calc(50% + 10px) 0;
 }
 
 ::selection {
@@ -158,8 +163,8 @@ a {
   max-width: var(--wrap-max);
   height: 100%;
   margin: 0 auto;
-  padding-left: max(1.5rem, env(safe-area-inset-left));
-  padding-right: max(1.5rem, env(safe-area-inset-right));
+  padding-left: max(20px, env(safe-area-inset-left));
+  padding-right: max(20px, env(safe-area-inset-right));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -168,8 +173,8 @@ a {
 
 .topbar-inner.lab-wide {
   max-width: var(--lab-max);
-  padding-left: max(1.25rem, env(safe-area-inset-left));
-  padding-right: max(1.25rem, env(safe-area-inset-right));
+  padding-left: max(20px, env(safe-area-inset-left));
+  padding-right: max(20px, env(safe-area-inset-right));
 }
 
 .brand {
@@ -224,16 +229,20 @@ a {
   }
 }
 
-/* Lab sub-navigation strip */
+/* Lab sub-navigation strip (40px high so 60px topbar + 40px strip = 100px major grid line) */
 .lab-nav-strip {
   background: var(--paper-card);
   border-bottom: 1px solid var(--border-hairline);
-  padding: 0.45rem max(1.25rem, env(safe-area-inset-left));
-  padding-right: max(1.25rem, env(safe-area-inset-right));
+  min-height: 40px;
+  padding: 2px max(20px, env(safe-area-inset-left));
+  padding-right: max(20px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
   font-family: var(--font-sans);
 }
 
 .lab-nav-inner {
+  width: 100%;
   max-width: var(--lab-max);
   margin: 0 auto;
   display: flex;
@@ -312,10 +321,10 @@ a {
   border: 1px solid var(--border-hairline);
   border-radius: var(--r-md);
   background: transparent;
-  padding: 1rem 1.1rem;
+  padding: 20px;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 16px;
   min-width: 0;
   max-width: 100%;
 }
@@ -399,9 +408,9 @@ a {
   width: 100%;
   max-width: var(--lab-max);
   margin: 0 auto;
-  padding: 1.25rem max(1.25rem, env(safe-area-inset-left));
-  padding-right: max(1.25rem, env(safe-area-inset-right));
-  padding-bottom: max(2rem, env(safe-area-inset-bottom));
+  padding: 20px max(20px, env(safe-area-inset-left));
+  padding-right: max(20px, env(safe-area-inset-right));
+  padding-bottom: max(40px, env(safe-area-inset-bottom));
 }
 
 /* Buttons & Inputs */
@@ -497,20 +506,20 @@ a {
   width: 100%;
   max-width: var(--wrap-max);
   margin: 0 auto;
-  padding-left: max(1.5rem, env(safe-area-inset-left));
-  padding-right: max(1.5rem, env(safe-area-inset-right));
+  padding-left: max(20px, env(safe-area-inset-left));
+  padding-right: max(20px, env(safe-area-inset-right));
 }
 
 .hero-section {
   position: relative;
-  padding: 3.25rem 0 3.75rem;
+  padding: 60px 0 80px;
   border-bottom: 1px solid var(--border-hairline);
 }
 
 .hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
-  gap: 2.75rem;
+  grid-template-columns: minmax(0, 500px) minmax(0, 1fr);
+  gap: 20px;
   align-items: start;
 }
 
@@ -578,7 +587,7 @@ a {
 }
 
 .home-section {
-  padding: 4rem 0;
+  padding: 60px 0;
   border-bottom: 1px solid var(--border-hairline);
 }
 
@@ -662,16 +671,16 @@ a {
 
 .why-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
-  gap: 2.25rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
+  gap: 20px;
   align-items: start;
 }
 
 /* Lab Grid */
 .playground-grid {
   display: grid;
-  grid-template-columns: minmax(320px, 430px) minmax(0, 1fr);
-  gap: 1.25rem;
+  grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+  gap: 20px;
   align-items: start;
 }
 
@@ -679,7 +688,7 @@ a {
 .lab-plot-col {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 20px;
   min-width: 0;
 }
 
@@ -716,13 +725,19 @@ a {
 }
 
 /* Responsive Breakpoints */
+@media (max-width: 1200px) {
+  body {
+    background-position: 0 0;
+  }
+}
+
 @media (max-width: 1024px) {
   .hero-grid {
     grid-template-columns: 1fr;
-    gap: 2rem;
+    gap: 20px;
   }
   .hero-section {
-    padding: 2.5rem 0 3rem;
+    padding: 40px 0 60px;
   }
 }
 
@@ -768,8 +783,8 @@ a {
   .wrap,
   .topbar-inner,
   .site-footer-inner {
-    padding-left: max(1rem, env(safe-area-inset-left));
-    padding-right: max(1rem, env(safe-area-inset-right));
+    padding-left: max(20px, env(safe-area-inset-left));
+    padding-right: max(20px, env(safe-area-inset-right));
   }
   .brand-name {
     font-size: 1.15rem;
