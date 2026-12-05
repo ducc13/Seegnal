@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from 'react';
 
 type Theme = 'light' | 'dark';
 
@@ -26,7 +26,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return 'light';
   });
 
-  useEffect(() => {
+  // Apply data-theme before child useEffect hooks (such as Plotly reading CSS tokens) execute.
+  useLayoutEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
