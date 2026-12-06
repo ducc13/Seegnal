@@ -35,7 +35,7 @@ export const SYLLABUS_MODULES: SyllabusModule[] = [
   {
     path: '/lab/convolution',
     label: 'Convolution',
-    active: false,
+    active: true,
     summary: 'Step-by-step animated flip, shift, multiply, and integrate/sum.',
   },
   {
@@ -158,7 +158,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <footer className="site-footer">
         <div className={`site-footer-inner${isLabRoute ? ' lab-wide' : ''}`}>
           <span>
-            <strong>Seegnal</strong> — See your signals! · 100% client-side, no accounts, no <code className="mono">eval()</code>
+            <strong>Seegnal</strong>: See your signals! · 100% client-side, no accounts, no <code className="mono">eval()</code>
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', flexWrap: 'wrap' }}>
             <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer" className="text-link">

@@ -3,6 +3,7 @@ import { Layout } from './components/Layout';
 import { SignalProvider } from './context/SignalContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ComingSoonPage } from './pages/ComingSoonPage';
+import { ConvolutionPage } from './pages/ConvolutionPage';
 import { HomePage } from './pages/HomePage';
 import { PlaygroundPage } from './pages/PlaygroundPage';
 
@@ -49,15 +50,7 @@ export function App() {
                   />
                 }
               />
-              <Route
-                path="/lab/convolution"
-                element={
-                  <ComingSoonPage
-                    title="Convolution"
-                    description="Step-by-step animated flip, shift, multiply, and integrate/sum to see why convolution works."
-                  />
-                }
-              />
+              <Route path="/lab/convolution" element={<ConvolutionPage />} />
               <Route
                 path="/lab/fourier-series"
                 element={

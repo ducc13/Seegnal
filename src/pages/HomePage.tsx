@@ -124,12 +124,12 @@ export function HomePage() {
           </p>
 
           <div className="syllabus-ledger">
-            {SYLLABUS_MODULES.filter((m) => m.active).map((mod) => (
+            {SYLLABUS_MODULES.filter((m) => m.active).map((mod, idx) => (
               <Link key={mod.path} to={mod.path} className="syllabus-live">
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', marginBottom: '0.3rem' }}>
                     <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--pen-input)', fontWeight: 600 }}>
-                      § 00
+                      § {String(idx).padStart(2, '0')}
                     </span>
                     <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 600 }}>{mod.label}</h3>
                     <span
@@ -156,7 +156,7 @@ export function HomePage() {
                     color: 'var(--pen-input)',
                   }}
                 >
-                  Open Playground
+                  {mod.path === '/lab' ? 'Open Playground' : `Open ${mod.label}`}
                   <ArrowRight size={15} aria-hidden="true" />
                 </span>
               </Link>
@@ -165,6 +165,7 @@ export function HomePage() {
             <div className="syllabus-grid">
               {SYLLABUS_MODULES.filter((m) => !m.active).map((mod, idx) => {
                 const Icon = MODULE_ICONS[mod.path] || Activity;
+                const activeCount = SYLLABUS_MODULES.filter((m) => m.active).length;
                 return (
                   <Link key={mod.path} to={mod.path} className="syllabus-row">
                     <div>
@@ -179,7 +180,7 @@ export function HomePage() {
                       >
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
                           <span className="mono" style={{ fontSize: '0.74rem', color: 'var(--ink-muted)' }}>
-                            § {String(idx + 1).padStart(2, '0')}
+                            § {String(idx + activeCount).padStart(2, '0')}
                           </span>
                           <Icon size={16} style={{ color: 'var(--pen-input)', flexShrink: 0 }} aria-hidden="true" />
                           <h3 style={{ margin: 0, fontSize: '1.04rem', fontWeight: 600 }}>{mod.label}</h3>

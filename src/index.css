@@ -247,18 +247,18 @@ a {
   margin: 0 auto;
   display: flex;
   align-items: center;
-  gap: 0.18rem;
+  gap: 0.12rem;
   overflow-x: auto;
   scrollbar-width: thin;
-  padding-right: 0.5rem;
+  padding-right: 0.25rem;
 }
 
 .nav-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.28rem;
   min-height: 36px;
-  padding: 0.22rem 0.48rem;
+  padding: 0.22rem 0.4rem;
   border-radius: var(--r-sm);
   font-size: 0.8rem;
   font-weight: 500;
@@ -647,7 +647,7 @@ a {
 
 .syllabus-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1px;
   background: var(--border-hairline);
 }
