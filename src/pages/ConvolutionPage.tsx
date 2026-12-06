@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeftRight, Pause, Play, RotateCcw, Send, SkipBack, SkipForward } from 'lucide-react';
+import { ArrowLeftRight, Maximize2, Pause, Play, RotateCcw, Send, SkipBack, SkipForward } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { ConvolutionPlots } from '../components/ConvolutionPlots';
 import { MarginNote } from '../components/MarginNote';
@@ -11,6 +11,7 @@ import {
   createDefaultConvolutionConfig,
   evaluateConvolution,
   evaluateConvolutionFrame,
+  suggestConvolutionWindows,
   type ConvolutionConfig,
 } from '../core/signal/convolution';
 import type { SignalMetadata, SignalParameter } from '../core/signal/types';
@@ -44,6 +45,7 @@ export function ConvolutionPage() {
   const [config, setConfig] = useState<ConvolutionConfig>(() => createDefaultConvolutionConfig());
   const [cursor, setCursor] = useState<number>(() => CONVOLUTION_PRESETS[0].initialCursor);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [manualWindows, setManualWindows] = useState(false);
   const [handoffNotice, setHandoffNotice] = useState<string | null>(null);
 
   // Respect prefers-reduced-motion for playback controls
@@ -55,29 +57,47 @@ export function ConvolutionPage() {
     if (handoffTarget === 'Convolution') {
       const domain = activeSignal.domain;
       const bakedExpr = bakeSignalParams(activeSignal.expression, activeSignal.params);
-      const fallbackH = domain === 'ct' ? 'rect(t)' : 'u(n) - u(n - 3)';
+      const nextH = config.domain === domain ? config.hExpression : domain === 'ct' ? 'rect(t)' : 'u(n) - u(n - 3)';
+      const fitted = suggestConvolutionWindows(domain, bakedExpr, nextH);
+
+      const tMin = domain === 'ct' ? Math.min(activeSignal.tMin, fitted?.tMin ?? activeSignal.tMin) : config.tMin;
+      const tMax = domain === 'ct' ? Math.max(activeSignal.tMax, fitted?.tMax ?? activeSignal.tMax) : config.tMax;
+      const tauMin = domain === 'ct' ? Math.min(activeSignal.tMin - 1, fitted?.tauMin ?? -3) : config.tauMin;
+      const tauMax = domain === 'ct' ? Math.max(activeSignal.tMax + 1, fitted?.tauMax ?? 3) : config.tauMax;
+      const nMin = domain === 'dt' ? Math.min(activeSignal.nMin, fitted?.nMin ?? activeSignal.nMin) : config.nMin;
+      const nMax = domain === 'dt' ? Math.max(activeSignal.nMax, fitted?.nMax ?? activeSignal.nMax) : config.nMax;
+      const kMin = domain === 'dt' ? Math.min(activeSignal.nMin, fitted?.kMin ?? -5) : config.kMin;
+      const kMax = domain === 'dt' ? Math.max(activeSignal.nMax, fitted?.kMax ?? 15) : config.kMax;
+
       setConfig((prev) => ({
         ...prev,
         id: 'from-playground',
         name: 'From Signal Playground',
         domain,
         xExpression: bakedExpr,
-        hExpression: prev.domain === domain ? prev.hExpression : fallbackH,
-        tMin: domain === 'ct' ? activeSignal.tMin : prev.tMin,
-        tMax: domain === 'ct' ? activeSignal.tMax : prev.tMax,
-        tauMin: domain === 'ct' ? Math.min(activeSignal.tMin - 1, -3) : prev.tauMin,
-        tauMax: domain === 'ct' ? Math.max(activeSignal.tMax + 1, 3) : prev.tauMax,
-        nMin: domain === 'dt' ? activeSignal.nMin : prev.nMin,
-        nMax: domain === 'dt' ? activeSignal.nMax : prev.nMax,
-        kMin: domain === 'dt' ? Math.min(activeSignal.nMin, -5) : prev.kMin,
-        kMax: domain === 'dt' ? Math.max(activeSignal.nMax, 15) : prev.kMax,
+        hExpression: nextH,
+        tMin,
+        tMax,
+        tauMin,
+        tauMax,
+        nMin,
+        nMax,
+        kMin,
+        kMax,
         metadata: undefined,
       }));
-      setCursor(domain === 'ct' ? Math.min(Math.max(0, activeSignal.tMin), activeSignal.tMax) : activeSignal.nMin);
+      setManualWindows(false);
+      setCursor(
+        fitted
+          ? fitted.suggestedCursor
+          : domain === 'ct'
+            ? Math.min(Math.max(0, tMin), tMax)
+            : nMin
+      );
       setHandoffNotice(`Loaded x(${domain === 'ct' ? 't' : 'n'}) = ${bakedExpr} from Signal Playground.`);
       clearHandoff();
     }
-  }, [handoffTarget, activeSignal, clearHandoff]);
+  }, [handoffTarget, activeSignal, clearHandoff, config.domain, config.hExpression, config.tMin, config.tMax, config.tauMin, config.tauMax, config.nMin, config.nMax, config.kMin, config.kMax]);
 
   const result = useMemo(() => evaluateConvolution(config), [config]);
   const frame = useMemo(() => evaluateConvolutionFrame(result, cursor), [result, cursor]);
@@ -101,17 +121,50 @@ export function ConvolutionPage() {
     return () => window.clearInterval(timer);
   }, [isPlaying, prefersReducedMotion, config.domain, stepCursor, minCursor, maxCursor]);
 
-  const updateConfig = (patch: Partial<ConvolutionConfig>, clearMeta = false) => {
+  const applyExpressionsAndAutoFit = (nextX: string, nextH: string) => {
+    const fitted = !manualWindows ? suggestConvolutionWindows(config.domain, nextX, nextH) : null;
     setConfig((prev) => ({
       ...prev,
-      ...patch,
-      ...(clearMeta ? { id: 'custom-conv', name: 'Custom Convolution', metadata: undefined } : {}),
+      id: 'custom-conv',
+      name: 'Custom Convolution',
+      xExpression: nextX,
+      hExpression: nextH,
+      ...(fitted
+        ? prev.domain === 'ct'
+          ? { tMin: fitted.tMin, tMax: fitted.tMax, tauMin: fitted.tauMin, tauMax: fitted.tauMax }
+          : { nMin: fitted.nMin, nMax: fitted.nMax, kMin: fitted.kMin, kMax: fitted.kMax }
+        : {}),
+      metadata: undefined,
     }));
+    if (fitted) {
+      const lo = config.domain === 'ct' ? fitted.tMin : fitted.nMin;
+      const hi = config.domain === 'ct' ? fitted.tMax : fitted.nMax;
+      setCursor((c) => (c < lo || c > hi ? fitted.suggestedCursor : c));
+    }
+  };
+
+  const handleAutoFitWindows = () => {
+    setManualWindows(false);
+    const fitted = suggestConvolutionWindows(config.domain, config.xExpression, config.hExpression);
+    if (!fitted) return;
+    setConfig((prev) => ({
+      ...prev,
+      ...(prev.domain === 'ct'
+        ? { tMin: fitted.tMin, tMax: fitted.tMax, tauMin: fitted.tauMin, tauMax: fitted.tauMax }
+        : { nMin: fitted.nMin, nMax: fitted.nMax, kMin: fitted.kMin, kMax: fitted.kMax }),
+    }));
+    setCursor(fitted.suggestedCursor);
+  };
+
+  const updateManualWindow = (patch: Partial<ConvolutionConfig>) => {
+    setManualWindows(true);
+    setConfig((prev) => ({ ...prev, ...patch }));
   };
 
   const handleDomainChange = (domain: 'ct' | 'dt') => {
     if (domain === config.domain) return;
     setIsPlaying(false);
+    setManualWindows(false);
     const defaultMatch = CONVOLUTION_PRESETS.find((p) => p.domain === domain) ?? CONVOLUTION_PRESETS[0];
     setConfig(structuredClone(defaultMatch));
     setCursor(defaultMatch.initialCursor);
@@ -119,17 +172,12 @@ export function ConvolutionPage() {
 
   const handleSwapSignals = () => {
     setIsPlaying(false);
-    updateConfig(
-      {
-        xExpression: config.hExpression,
-        hExpression: config.xExpression,
-      },
-      true
-    );
+    applyExpressionsAndAutoFit(config.hExpression, config.xExpression);
   };
 
   const handleSelectPreset = (preset: ConvolutionConfig) => {
     setIsPlaying(false);
+    setManualWindows(false);
     setConfig(structuredClone(preset));
     setCursor(preset.initialCursor);
     setHandoffNotice(null);
@@ -300,7 +348,7 @@ export function ConvolutionPage() {
                   id="conv-x-input"
                   className="input mono"
                   value={config.xExpression}
-                  onChange={(e) => updateConfig({ xExpression: e.target.value }, true)}
+                  onChange={(e) => applyExpressionsAndAutoFit(e.target.value, config.hExpression)}
                   spellCheck={false}
                   autoCapitalize="none"
                   autoCorrect="off"
@@ -312,7 +360,7 @@ export function ConvolutionPage() {
                       type="button"
                       className="btn btn-sm mono"
                       style={{ fontSize: '0.8rem', padding: '0.2rem 0.5rem' }}
-                      onClick={() => updateConfig({ xExpression: chip }, true)}
+                      onClick={() => applyExpressionsAndAutoFit(chip, config.hExpression)}
                     >
                       {chip}
                     </button>
@@ -357,7 +405,7 @@ export function ConvolutionPage() {
                   id="conv-h-input"
                   className="input mono"
                   value={config.hExpression}
-                  onChange={(e) => updateConfig({ hExpression: e.target.value }, true)}
+                  onChange={(e) => applyExpressionsAndAutoFit(config.xExpression, e.target.value)}
                   spellCheck={false}
                   autoCapitalize="none"
                   autoCorrect="off"
@@ -369,7 +417,7 @@ export function ConvolutionPage() {
                       type="button"
                       className="btn btn-sm mono"
                       style={{ fontSize: '0.8rem', padding: '0.2rem 0.5rem' }}
-                      onClick={() => updateConfig({ hExpression: chip }, true)}
+                      onClick={() => applyExpressionsAndAutoFit(config.xExpression, chip)}
                     >
                       {chip}
                     </button>
@@ -496,9 +544,20 @@ export function ConvolutionPage() {
 
             {/* Evaluation Window Bounds */}
             <section className="lab-bench-section">
-              <h2 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 600 }}>
-                {config.domain === 'ct' ? 'Output & Integration Windows' : 'Output & Summation Bounds'}
-              </h2>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <h2 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 600 }}>
+                  {config.domain === 'ct' ? 'Output & Integration Windows' : 'Output & Summation Bounds'}
+                </h2>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={handleAutoFitWindows}
+                  title="Auto-fit Play / Output and Integration bounds to cover all non-zero features of x and h"
+                >
+                  <Maximize2 size={13} aria-hidden="true" />
+                  Auto-fit
+                </button>
+              </div>
 
               {config.domain === 'ct' ? (
                 <div className="ui-sans" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.55rem' }}>
@@ -511,7 +570,7 @@ export function ConvolutionPage() {
                       type="number"
                       className="input mono tabular"
                       value={config.tMin}
-                      onChange={(e) => updateConfig({ tMin: Number(e.target.value) })}
+                      onChange={(e) => updateManualWindow({ tMin: Number(e.target.value) })}
                     />
                   </div>
                   <div>
@@ -523,7 +582,7 @@ export function ConvolutionPage() {
                       type="number"
                       className="input mono tabular"
                       value={config.tMax}
-                      onChange={(e) => updateConfig({ tMax: Number(e.target.value) })}
+                      onChange={(e) => updateManualWindow({ tMax: Number(e.target.value) })}
                     />
                   </div>
                   <div>
@@ -535,7 +594,7 @@ export function ConvolutionPage() {
                       type="number"
                       className="input mono tabular"
                       value={config.tauMin}
-                      onChange={(e) => updateConfig({ tauMin: Number(e.target.value) })}
+                      onChange={(e) => updateManualWindow({ tauMin: Number(e.target.value) })}
                     />
                   </div>
                   <div>
@@ -547,7 +606,7 @@ export function ConvolutionPage() {
                       type="number"
                       className="input mono tabular"
                       value={config.tauMax}
-                      onChange={(e) => updateConfig({ tauMax: Number(e.target.value) })}
+                      onChange={(e) => updateManualWindow({ tauMax: Number(e.target.value) })}
                     />
                   </div>
                 </div>
@@ -563,7 +622,7 @@ export function ConvolutionPage() {
                       step={1}
                       className="input mono tabular"
                       value={config.nMin}
-                      onChange={(e) => updateConfig({ nMin: Number(e.target.value) })}
+                      onChange={(e) => updateManualWindow({ nMin: Number(e.target.value) })}
                     />
                   </div>
                   <div>
@@ -576,7 +635,7 @@ export function ConvolutionPage() {
                       step={1}
                       className="input mono tabular"
                       value={config.nMax}
-                      onChange={(e) => updateConfig({ nMax: Number(e.target.value) })}
+                      onChange={(e) => updateManualWindow({ nMax: Number(e.target.value) })}
                     />
                   </div>
                   <div>
@@ -589,7 +648,7 @@ export function ConvolutionPage() {
                       step={1}
                       className="input mono tabular"
                       value={config.kMin}
-                      onChange={(e) => updateConfig({ kMin: Number(e.target.value) })}
+                      onChange={(e) => updateManualWindow({ kMin: Number(e.target.value) })}
                     />
                   </div>
                   <div>
@@ -602,7 +661,7 @@ export function ConvolutionPage() {
                       step={1}
                       className="input mono tabular"
                       value={config.kMax}
-                      onChange={(e) => updateConfig({ kMax: Number(e.target.value) })}
+                      onChange={(e) => updateManualWindow({ kMax: Number(e.target.value) })}
                     />
                   </div>
                 </div>

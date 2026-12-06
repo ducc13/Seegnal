@@ -3,6 +3,7 @@ import {
   CONVOLUTION_PRESETS,
   evaluateConvolution,
   evaluateConvolutionFrame,
+  suggestConvolutionWindows,
   type ConvolutionConfig,
 } from '../core/signal/convolution';
 
@@ -179,5 +180,31 @@ describe('Convolution engine analytic identities', () => {
     const dtFrame = evaluateConvolutionFrame(dtRes, 2);
     const dtIdx = dtRes.outAxis.indexOf(2);
     expect(dtFrame.yAtCursorRe).toBeCloseTo(dtRes.yRe[dtIdx], 10);
+  });
+
+  it('auto-fits windows for far-shifted pulses, delayed Dirac impulses, causal tails, and DT shifts', () => {
+    // Shifted rect(t - 8) * rect(t): output lives on [7, 9]
+    const shiftedBox = suggestConvolutionWindows('ct', 'rect(t - 8)', 'rect(t)');
+    expect(shiftedBox).not.toBeNull();
+    expect(shiftedBox!.tauMin).toBeLessThanOrEqual(7);
+    expect(shiftedBox!.tauMax).toBeGreaterThanOrEqual(9);
+    expect(shiftedBox!.tMin).toBeLessThanOrEqual(7);
+    expect(shiftedBox!.tMax).toBeGreaterThanOrEqual(9);
+    expect(shiftedBox!.suggestedCursor).toBeCloseTo(8, 1);
+
+    // Delayed Dirac: rect(t) * delta(t - 10) -> output centered at t = 10
+    const delayedDirac = suggestConvolutionWindows('ct', 'rect(t)', 'delta(t - 10)');
+    expect(delayedDirac).not.toBeNull();
+    expect(delayedDirac!.tMin).toBeLessThanOrEqual(9.5);
+    expect(delayedDirac!.tMax).toBeGreaterThanOrEqual(10.5);
+    expect(delayedDirac!.suggestedCursor).toBeCloseTo(10, 1);
+
+    // Delayed DT pulse: (u(n - 10) - u(n - 13)) * (u(n) - u(n - 2)) -> output on [10, 13]
+    const shiftedDt = suggestConvolutionWindows('dt', 'u(n - 10) - u(n - 13)', 'u(n) - u(n - 2)');
+    expect(shiftedDt).not.toBeNull();
+    expect(shiftedDt!.kMin).toBeLessThanOrEqual(10);
+    expect(shiftedDt!.kMax).toBeGreaterThanOrEqual(12);
+    expect(shiftedDt!.nMin).toBeLessThanOrEqual(10);
+    expect(shiftedDt!.nMax).toBeGreaterThanOrEqual(13);
   });
 });

@@ -462,6 +462,171 @@ export function evaluateConvolutionFrame(result: ConvolutionResult, rawCursor: n
   };
 }
 
+export interface SuggestedWindows {
+  tMin: number;
+  tMax: number;
+  tauMin: number;
+  tauMax: number;
+  nMin: number;
+  nMax: number;
+  kMin: number;
+  kMax: number;
+  suggestedCursor: number;
+}
+
+interface SignalSupportEstimate {
+  min: number;
+  max: number;
+  hasAny: boolean;
+}
+
+function estimateSupport(
+  compiled: CompiledSignalExpr,
+  domain: SignalDomain
+): SignalSupportEstimate {
+  const probeMin = -40;
+  const probeMax = 40;
+  const step = domain === 'ct' ? 0.1 : 1;
+  const nSteps = Math.round((probeMax - probeMin) / step);
+  const empty: Record<string, number> = {};
+
+  const samples: Array<{ x: number; mag: number }> = [];
+  let maxMag = 0;
+  for (let i = 0; i <= nSteps; i++) {
+    const x = domain === 'ct' ? Number((probeMin + i * step).toFixed(4)) : probeMin + i;
+    const val = compiled.evaluateAt(x, empty);
+    const mag = Number.isFinite(val.re) && Number.isFinite(val.im) ? Math.hypot(val.re, val.im) : 0;
+    if (mag > maxMag) maxMag = mag;
+    samples.push({ x, mag });
+  }
+
+  const threshold = Math.max(1e-3, maxMag * 1e-3);
+  let firstActive: number | null = null;
+  let lastActive: number | null = null;
+  for (const s of samples) {
+    if (s.mag > threshold) {
+      if (firstActive === null) firstActive = s.x;
+      lastActive = s.x;
+    }
+  }
+
+  let diracMin: number | null = null;
+  let diracMax: number | null = null;
+  for (const d of compiled.diracs) {
+    if (!Number.isFinite(d.position)) continue;
+    if (diracMin === null || d.position < diracMin) diracMin = d.position;
+    if (diracMax === null || d.position > diracMax) diracMax = d.position;
+  }
+
+  if (firstActive === null && diracMin === null) {
+    return { min: -1, max: 1, hasAny: false };
+  }
+
+  const leftEdgeActive = samples[0].mag > threshold || samples[1].mag > threshold;
+  const rightEdgeActive =
+    samples[samples.length - 1].mag > threshold || samples[samples.length - 2].mag > threshold;
+
+  const spanWindow = domain === 'ct' ? 6 : 10;
+  let lo: number;
+  let hi: number;
+
+  if (!leftEdgeActive && !rightEdgeActive) {
+    lo = firstActive !== null ? firstActive : (diracMin as number);
+    hi = lastActive !== null ? lastActive : (diracMax as number);
+    if (diracMin !== null) lo = Math.min(lo, diracMin);
+    if (diracMax !== null) hi = Math.max(hi, diracMax);
+  } else if (!leftEdgeActive && rightEdgeActive) {
+    lo = firstActive !== null ? firstActive : (diracMin as number);
+    if (diracMin !== null) lo = Math.min(lo, diracMin);
+    hi = lo + spanWindow;
+  } else if (leftEdgeActive && !rightEdgeActive) {
+    hi = lastActive !== null ? lastActive : (diracMax as number);
+    if (diracMax !== null) hi = Math.max(hi, diracMax);
+    lo = hi - spanWindow;
+  } else {
+    const center = diracMin !== null && diracMax !== null ? (diracMin + diracMax) / 2 : 0;
+    lo = center - (domain === 'ct' ? 3 : 5);
+    hi = center + (domain === 'ct' ? 3 : 8);
+  }
+
+  return { min: lo, max: hi, hasAny: true };
+}
+
+function snapHalfDown(v: number): number {
+  return Math.floor(v * 2) / 2;
+}
+
+function snapHalfUp(v: number): number {
+  return Math.ceil(v * 2) / 2;
+}
+
+/**
+ * Estimates active support [a, b] of x and [c, d] of h (including Dirac impulse locations)
+ * and computes clean integration/summation and Play output windows around [a + c, b + d].
+ */
+export function suggestConvolutionWindows(
+  domain: SignalDomain,
+  xExpression: string,
+  hExpression: string
+): SuggestedWindows | null {
+  const xRes = compileSignalExpression(xExpression, domain, {});
+  const hRes = compileSignalExpression(hExpression, domain, {});
+  if (!xRes.compiled || !hRes.compiled || xRes.error || hRes.error) return null;
+
+  const sx = estimateSupport(xRes.compiled, domain);
+  const sh = estimateSupport(hRes.compiled, domain);
+
+  if (domain === 'ct') {
+    const xWidth = Math.max(0.5, sx.max - sx.min);
+    const hWidth = Math.max(0.5, sh.max - sh.min);
+    const tauPad = Math.max(1.5, Math.min(4, hWidth * 0.6 + 1));
+    const tauMin = snapHalfDown(sx.min - tauPad);
+    const tauMax = snapHalfUp(sx.max + tauPad);
+
+    const outLo = sx.min + sh.min;
+    const outHi = sx.max + sh.max;
+    const outPad = Math.max(1, Math.min(3, (xWidth + hWidth) * 0.25));
+    const tMin = snapHalfDown(outLo - outPad);
+    const tMax = snapHalfUp(outHi + outPad);
+    const suggestedCursor = Number(((outLo + outHi) / 2).toFixed(2));
+
+    return {
+      tMin,
+      tMax,
+      tauMin,
+      tauMax,
+      nMin: -3,
+      nMax: 9,
+      kMin: -5,
+      kMax: 15,
+      suggestedCursor,
+    };
+  }
+
+  const kPad = Math.max(2, Math.min(5, Math.ceil((sh.max - sh.min) * 0.4) + 1));
+  const kMin = Math.floor(sx.min - kPad);
+  const kMax = Math.ceil(sx.max + kPad);
+
+  const outLo = sx.min + sh.min;
+  const outHi = sx.max + sh.max;
+  const nPad = Math.max(2, Math.min(4, Math.ceil((sx.max - sx.min + sh.max - sh.min) * 0.2)));
+  const nMin = Math.floor(outLo - nPad);
+  const nMax = Math.ceil(outHi + nPad);
+  const suggestedCursor = Math.round((outLo + outHi) / 2);
+
+  return {
+    tMin: -2.5,
+    tMax: 2.5,
+    tauMin: -3,
+    tauMax: 3,
+    nMin,
+    nMax,
+    kMin,
+    kMax,
+    suggestedCursor,
+  };
+}
+
 export const CONVOLUTION_PRESETS: ConvolutionConfig[] = [
   {
     id: 'rect-rect',
