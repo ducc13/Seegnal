@@ -131,7 +131,7 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
       setLoadingPlot(false);
 
       const Plotly = plotlyRef.current;
-      const gridColor = readCssToken('--grid-major', '#c8d5d1');
+      const gridColor = readCssToken('--plot-grid', '#c8d5d1');
       const inkColor = readCssToken('--ink', '#1f2430');
       const inputPen = readCssToken('--pen-input', '#1d4e89');
       const outputPen = readCssToken('--pen-output', '#c8452b');

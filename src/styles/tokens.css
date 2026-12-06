@@ -33,9 +33,10 @@
   --paper-card: #faf6ec;
   --paper-inset: #ede6d6;
 
-  /* Graph paper grid (quiet pale blue-green minor, softer major every 5 cells) */
-  --grid-minor: #dde4df;
-  --grid-major: #c8d5d1;
+  /* Graph paper grid (whisper-quiet background ruling) */
+  --grid-minor: #ebe8de;
+  --grid-major: #dfe0d7;
+  --plot-grid: #c8d5d1;
 
   /* Ink & borders (distinctly crisper than background grid lines) */
   --ink: #1f2430;
@@ -76,9 +77,10 @@
   --paper-card: #1f242e;
   --paper-inset: #13161d;
 
-  /* Subtle cool slate-blue graph grid (recedes cleanly behind ruled sheets) */
-  --grid-minor: #202632;
-  --grid-major: #293242;
+  /* Subtle cool slate-blue graph grid (whisper-quiet behind ruled sheets) */
+  --grid-minor: #1b2029;
+  --grid-major: #202632;
+  --plot-grid: #293242;
 
   /* Crisp cool paper ink & ruled borders */
   --ink: #edf1f7;

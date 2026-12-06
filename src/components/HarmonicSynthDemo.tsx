@@ -197,7 +197,7 @@ export function HarmonicSynthDemo() {
             x2={width - padX}
             y1={toSvgY(yVal)}
             y2={toSvgY(yVal)}
-            stroke="var(--grid-major)"
+            stroke="var(--plot-grid)"
             strokeWidth={1}
             strokeDasharray="3 4"
           />
