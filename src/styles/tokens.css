@@ -24,99 +24,99 @@
   --lab-max: 1400px;
 }
 
-/* Light mode (default): warm off-white graph paper & blue-black ink */
+/* Light mode (default): neutral light grey-white graph paper & blue-black ink */
 [data-theme='light'],
 :root {
   color-scheme: light;
 
   /* Paper & surfaces */
-  --paper: #f4efe3;
-  --paper-card: #faf6ec;
-  --paper-inset: #ece5d5;
+  --paper: #f3f2ee;
+  --paper-card: #fbfaf7;
+  --paper-inset: #e8e7e2;
 
-  /* Graph paper grid (whisper-quiet background ruling) */
-  --grid-minor: #ebe8de;
-  --grid-major: #dfe0d7;
-  --plot-grid: #c8d5d1;
+  /* Graph paper grid (pale cool blue-grey ruling) */
+  --grid-minor: #dfe6e4;
+  --grid-major: #d5dedc;
+  --plot-grid: #c4d0cd;
 
   /* Ink & borders */
   --ink: #1f2430;
-  --ink-secondary: #434c5e;
-  --ink-muted: #525c70;
-  --border-hairline: rgba(31, 36, 48, 0.14);
-  --border-strong: rgba(31, 36, 48, 0.28);
+  --ink-secondary: #3f4756;
+  --ink-muted: #555e6e;
+  --border-hairline: rgba(31, 36, 48, 0.13);
+  --border-strong: rgba(31, 36, 48, 0.25);
 
-  /* Restrained warm paper-on-desk shadows */
-  --shadow-panel: 0 1px 2px rgba(31, 36, 48, 0.05), 0 4px 12px -4px rgba(48, 40, 26, 0.06);
-  --shadow-hero: 0 2px 6px rgba(31, 36, 48, 0.06), 0 16px 36px -12px rgba(48, 40, 26, 0.12);
-  --shadow-popover: 0 4px 12px rgba(31, 36, 48, 0.08), 0 18px 40px -10px rgba(48, 40, 26, 0.16);
+  /* Neutral black paper-on-desk shadows (no brown tint) */
+  --shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.05), 0 4px 12px -4px rgba(0, 0, 0, 0.06);
+  --shadow-hero: 0 2px 6px rgba(0, 0, 0, 0.05), 0 16px 36px -12px rgba(0, 0, 0, 0.10);
+  --shadow-popover: 0 4px 12px rgba(0, 0, 0, 0.08), 0 18px 40px -10px rgba(0, 0, 0, 0.14);
 
   /* Three fixed pen colours */
   /* 1. Input signal pen: deep ink blue */
   --pen-input: #1d4e89;
   --pen-input-hover: #163c6b;
-  --pen-input-on: #faf6ec;
+  --pen-input-on: #fbfaf7;
   --pen-input-wash: rgba(29, 78, 137, 0.09);
   --pen-input-fill: rgba(29, 78, 137, 0.11);
 
-  /* 2. Output / spectrum / impulse pen: vermilion */
-  --pen-output: #c8452b;
-  --pen-output-text: #962814;
-  --pen-output-wash: rgba(200, 69, 43, 0.09);
+  /* 2. Output / spectrum / impulse pen: clean red-orange vermilion */
+  --pen-output: #d94126;
+  --pen-output-text: #b82c14;
+  --pen-output-wash: rgba(217, 65, 38, 0.09);
 
   /* 3. Highlight pen: translucent yellow highlighter */
-  --pen-highlight: rgba(242, 212, 92, 0.38);
+  --pen-highlight: rgba(242, 212, 92, 0.36);
   --pen-highlight-solid: #f2d45c;
-  --pen-highlight-border: #c5a427;
+  --pen-highlight-border: #bfa024;
 
   /* Semantic aliases */
   --ref-curve: #4a5568;
   --success-text: #1b6535;
-  --scrollbar-thumb: #bfb8a8;
+  --scrollbar-thumb: #b9bab5;
 }
 
-/* Designed "night" notebook mode: warm dark charcoal paper, faint warm grid & cream ink */
+/* Designed "night" notebook mode: neutral graphite paper, crisp neutral grid & soft off-white ink */
 [data-theme='dark'] {
   color-scheme: dark;
 
-  /* Warm dark charcoal paper & layered surfaces (no cold navy) */
-  --paper: #1e1a16;
-  --paper-card: #27221d;
-  --paper-inset: #161310;
+  /* Neutral graphite surfaces with faint cool tint (neither brown nor navy) */
+  --paper: #1a1c1e;
+  --paper-card: #222528;
+  --paper-inset: #151719;
 
-  /* Visible faint warm graph grid */
-  --grid-minor: #2a251f;
-  --grid-major: #352f27;
-  --plot-grid: #3b342b;
+  /* Neutral graph grid */
+  --grid-minor: #2e3236;
+  --grid-major: #393e43;
+  --plot-grid: #40464c;
 
-  /* Cream ink & subtle warm edges */
-  --ink: #f3ece0;
-  --ink-secondary: #cfc5b4;
-  --ink-muted: #a69c8b;
-  --border-hairline: rgba(243, 236, 224, 0.12);
-  --border-strong: rgba(243, 236, 224, 0.25);
+  /* Soft off-white ink & neutral grey edges */
+  --ink: #e8e6e0;
+  --ink-secondary: #c4c7ca;
+  --ink-muted: #9da2a8;
+  --border-hairline: #33373b;
+  --border-strong: #4a4f55;
 
-  /* Restrained warm dark shadows for paper-on-desk depth */
-  --shadow-panel: 0 2px 4px rgba(0, 0, 0, 0.28), 0 8px 18px -6px rgba(0, 0, 0, 0.36);
-  --shadow-hero: 0 4px 10px rgba(0, 0, 0, 0.35), 0 20px 44px -12px rgba(0, 0, 0, 0.52);
-  --shadow-popover: 0 6px 16px rgba(0, 0, 0, 0.4), 0 22px 48px -12px rgba(0, 0, 0, 0.62);
+  /* Neutral dark shadows for paper-on-desk depth */
+  --shadow-panel: 0 1px 3px rgba(0, 0, 0, 0.28), 0 6px 16px -4px rgba(0, 0, 0, 0.34);
+  --shadow-hero: 0 2px 8px rgba(0, 0, 0, 0.34), 0 18px 40px -10px rgba(0, 0, 0, 0.48);
+  --shadow-popover: 0 4px 14px rgba(0, 0, 0, 0.40), 0 20px 44px -10px rgba(0, 0, 0, 0.56);
 
-  /* Lightened three pen colours for warm charcoal paper contrast */
-  --pen-input: #7db4ec;
-  --pen-input-hover: #9bc7f4;
-  --pen-input-on: #161310;
-  --pen-input-wash: rgba(125, 180, 236, 0.15);
-  --pen-input-fill: rgba(125, 180, 236, 0.14);
+  /* Lightened three pen colours for neutral graphite contrast */
+  --pen-input: #76b1eb;
+  --pen-input-hover: #94c5f4;
+  --pen-input-on: #151719;
+  --pen-input-wash: rgba(118, 177, 235, 0.14);
+  --pen-input-fill: rgba(118, 177, 235, 0.13);
 
-  --pen-output: #ef836b;
-  --pen-output-text: #f59d88;
-  --pen-output-wash: rgba(239, 131, 107, 0.14);
+  --pen-output: #ff6b4a;
+  --pen-output-text: #ff7b5c;
+  --pen-output-wash: rgba(255, 107, 74, 0.14);
 
   --pen-highlight: rgba(242, 212, 92, 0.22);
   --pen-highlight-solid: #ebd05e;
-  --pen-highlight-border: #bda138;
+  --pen-highlight-border: #bfa236;
 
-  --ref-curve: #b5ab9a;
-  --success-text: #74d492;
-  --scrollbar-thumb: #463f36;
+  --ref-curve: #9aa0a6;
+  --success-text: #72d693;
+  --scrollbar-thumb: #3c4045;
 }
