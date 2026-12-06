@@ -80,22 +80,41 @@ function detectJumps(values: number[], hasDiscontinuitySource: boolean): number[
   }
   const range = Math.max(1e-6, maxVal - minVal);
   const jumpThreshold = Math.max(0.15 * range, 0.25);
-  const indices: number[] = [];
+  const breakSet = new Set<number>();
 
   for (let i = 1; i < values.length; i++) {
     const prev = values[i - 1];
     const curr = values[i];
     if (!Number.isFinite(prev) || !Number.isFinite(curr)) continue;
+
+    // 1. Direct single-step jump across adjacent samples
     const diff = Math.abs(curr - prev);
     if (diff >= jumpThreshold) {
       const leftSlope = i >= 2 && Number.isFinite(values[i - 2]) ? Math.abs(prev - values[i - 2]) : 0;
       const rightSlope = i + 1 < values.length && Number.isFinite(values[i + 1]) ? Math.abs(values[i + 1] - curr) : 0;
       if (diff > 3 * Math.max(leftSlope, rightSlope, 1e-4)) {
-        indices.push(i);
+        breakSet.add(i);
+        continue;
+      }
+    }
+
+    // 2. Exact-midpoint jump (e.g. [0, 0.5, 1] when a sample lands on u(0)=0.5 or rect(±0.5)=0.5)
+    if (i + 1 < values.length && Number.isFinite(values[i + 1])) {
+      const next = values[i + 1];
+      const twoStepDiff = Math.abs(next - prev);
+      const sameDirection = (curr - prev) * (next - curr) > 0;
+      if (sameDirection && twoStepDiff >= jumpThreshold) {
+        const leftOuter = i >= 2 && Number.isFinite(values[i - 2]) ? Math.abs(prev - values[i - 2]) : 0;
+        const rightOuter =
+          i + 2 < values.length && Number.isFinite(values[i + 2]) ? Math.abs(values[i + 2] - next) : 0;
+        if (twoStepDiff > 3 * Math.max(leftOuter, rightOuter, 1e-4)) {
+          breakSet.add(i);
+          breakSet.add(i + 1);
+        }
       }
     }
   }
-  return indices;
+  return Array.from(breakSet).sort((a, b) => a - b);
 }
 
 /**

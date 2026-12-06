@@ -126,7 +126,7 @@ export function evaluateSignal(definition: SignalDefinition): EvaluatedSignal {
   }
 
   // Detect jump discontinuities in CT signals with step/piecewise sources
-  const discontinuityIndices: number[] = [];
+  const breakSet = new Set<number>();
   if (domain === 'ct' && compiled.hasDiscontinuitySource && re.length > 3) {
     const range = Math.max(1e-6, maxRe - minRe);
     const jumpThreshold = Math.max(0.15 * range, 0.25);
@@ -140,11 +140,26 @@ export function evaluateSignal(definition: SignalDefinition): EvaluatedSignal {
         const leftSlope = i >= 2 && Number.isFinite(re[i - 2]) ? Math.abs(prev - re[i - 2]) : 0;
         const rightSlope = i + 1 < re.length && Number.isFinite(re[i + 1]) ? Math.abs(re[i + 1] - curr) : 0;
         if (diff > 3 * Math.max(leftSlope, rightSlope, 1e-4)) {
-          discontinuityIndices.push(i);
+          breakSet.add(i);
+          continue;
+        }
+      }
+      if (i + 1 < re.length && Number.isFinite(re[i + 1])) {
+        const next = re[i + 1];
+        const twoStepDiff = Math.abs(next - prev);
+        const sameDirection = (curr - prev) * (next - curr) > 0;
+        if (sameDirection && twoStepDiff >= jumpThreshold) {
+          const leftOuter = i >= 2 && Number.isFinite(re[i - 2]) ? Math.abs(prev - re[i - 2]) : 0;
+          const rightOuter = i + 2 < re.length && Number.isFinite(re[i + 2]) ? Math.abs(re[i + 2] - next) : 0;
+          if (twoStepDiff > 3 * Math.max(leftOuter, rightOuter, 1e-4)) {
+            breakSet.add(i);
+            breakSet.add(i + 1);
+          }
         }
       }
     }
   }
+  const discontinuityIndices = Array.from(breakSet).sort((a, b) => a - b);
 
   const effectiveSampleRate =
     domain === 'ct' && xValues.length > 1

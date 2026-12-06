@@ -156,6 +156,18 @@ describe('Convolution engine analytic identities', () => {
     });
   });
 
+  it('breaks both jump edges cleanly even when h(t - tau) lands directly on rect midpoint 0.5', () => {
+    const res = evaluateConvolution(CONVOLUTION_PRESETS[0]);
+    // At t = -0.35 on tau ∈ [-3, 3] with dtau = 0.0075, tau = 0.15 lands exactly on h = rect(-0.5) = 0.5
+    const frame = evaluateConvolutionFrame(res, -0.35);
+    const midIdx = res.tauValues.findIndex((tau) => Math.abs(tau - 0.15) < 1e-9);
+    expect(midIdx).toBeGreaterThan(1);
+    expect(frame.hShiftedRe[midIdx]).toBe(0.5);
+    // Both sides of the midpoint must break with null (indices midIdx and midIdx + 1)
+    expect(frame.hDiscontinuityIndices).toContain(midIdx);
+    expect(frame.hDiscontinuityIndices).toContain(midIdx + 1);
+  });
+
   it('matches instantaneous frame evaluation against the full convolution curve', () => {
     const res = evaluateConvolution(CONVOLUTION_PRESETS[0]);
     const tProbe = 0;
