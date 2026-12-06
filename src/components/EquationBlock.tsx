@@ -24,7 +24,7 @@ export function EquationBlock({ latex, displayMode = true, className = '' }: Equ
   return (
     <div
       className={className}
-      style={{ overflowX: 'auto', padding: displayMode ? '0.35rem 0' : undefined }}
+      style={{ overflowX: 'auto', overflowY: 'hidden', maxWidth: '100%', padding: displayMode ? '0.35rem 0' : undefined }}
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );
