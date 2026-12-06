@@ -1,9 +1,36 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Lock, Maximize2, Table, Unlock } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { splitAtDiscontinuities } from '../core/signal/evaluate';
 import type { EvaluatedSignal } from '../core/signal/types';
 import { MarginNote } from './MarginNote';
+
+interface PlotlyPlotDiv extends HTMLDivElement {
+  _fullLayout?: {
+    xaxis?: { range?: [number, number] };
+    yaxis?: { range?: [number, number] };
+  };
+}
+
+function findNearestSampleIndex(xs: number[], target: number): number {
+  const n = xs.length;
+  if (n === 0) return -1;
+  if (target <= xs[0]) return 0;
+  if (target >= xs[n - 1]) return n - 1;
+  let lo = 0;
+  let hi = n - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (xs[mid] <= target) lo = mid;
+    else hi = mid;
+  }
+  return Math.abs(xs[lo] - target) <= Math.abs(xs[hi] - target) ? lo : hi;
+}
+
+function formatCrosshairVal(v: number): string {
+  if (!Number.isFinite(v)) return '—';
+  return Math.abs(v) < 1e-4 && v !== 0 ? v.toExponential(2) : v.toFixed(3);
+}
 
 type PlotlyInstance = (typeof import('plotly.js-dist-min'))['default'];
 
@@ -87,6 +114,11 @@ function computeStableYRange(evaluated: EvaluatedSignal, complexMode: 're-im' | 
 
 export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: SignalPlotProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const crosshairLineRef = useRef<HTMLDivElement | null>(null);
+  const crosshairDotRef = useRef<HTMLDivElement | null>(null);
+  const crosshairPillRef = useRef<HTMLDivElement | null>(null);
+  const focusIndexRef = useRef<number | null>(null);
   const plotlyRef = useRef<PlotlyInstance | null>(null);
   const [loadingPlot, setLoadingPlot] = useState(true);
   const [showSampleTable, setShowSampleTable] = useState(false);
@@ -134,6 +166,7 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
       const gridColor = readCssToken('--plot-grid', '#c8d5d1');
       const inkColor = readCssToken('--ink', '#1f2430');
       const inputPen = readCssToken('--pen-input', '#1d4e89');
+      const inputFill = readCssToken('--pen-input-fill', 'rgba(29, 78, 137, 0.11)');
       const outputPen = readCssToken('--pen-output', '#c8452b');
 
       const { definition, xValues, re, im, diracs, discontinuityIndices, isComplex } = evaluated;
@@ -151,7 +184,10 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
             mode: 'lines',
             name: 'x(t)',
             connectgaps: false,
-            line: { color: inputPen, width: 2 },
+            fill: 'tozeroy',
+            fillcolor: inputFill,
+            hoverinfo: 'none',
+            line: { color: inputPen, width: 2.5 },
           });
         } else if (complexMode === 're-im') {
           const reSplit = splitAtDiscontinuities(xValues, re, discontinuityIndices);
@@ -163,7 +199,10 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
             mode: 'lines',
             name: 'Re{x(t)}',
             connectgaps: false,
-            line: { color: inputPen, width: 2 },
+            fill: 'tozeroy',
+            fillcolor: inputFill,
+            hoverinfo: 'none',
+            line: { color: inputPen, width: 2.5 },
           });
           traces.push({
             x: imSplit.x,
@@ -172,7 +211,8 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
             mode: 'lines',
             name: 'Im{x(t)}',
             connectgaps: false,
-            line: { color: outputPen, width: 1.8, dash: 'dot' },
+            hoverinfo: 'none',
+            line: { color: outputPen, width: 2, dash: 'dot' },
           });
         } else {
           const mag = re.map((r, i) => (Number.isFinite(r) && Number.isFinite(im[i]) ? Math.hypot(r, im[i]) : NaN));
@@ -188,7 +228,10 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
             mode: 'lines',
             name: '|x(t)|',
             connectgaps: false,
-            line: { color: inputPen, width: 2 },
+            fill: 'tozeroy',
+            fillcolor: inputFill,
+            hoverinfo: 'none',
+            line: { color: inputPen, width: 2.5 },
           });
           traces.push({
             x: phaseSplit.x,
@@ -198,7 +241,8 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
             name: '∠x(t) (rad)',
             yaxis: 'y2',
             connectgaps: false,
-            line: { color: outputPen, width: 1.8, dash: 'dash' },
+            hoverinfo: 'none',
+            line: { color: outputPen, width: 2, dash: 'dash' },
           });
         }
 
@@ -210,7 +254,7 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
             x1: d.position,
             y0: 0,
             y1: d.weight,
-            line: { color: outputPen, width: 2.2 },
+            line: { color: outputPen, width: 2.4 },
           });
           annotations.push({
             x: d.position,
@@ -224,7 +268,7 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
             showarrow: true,
             arrowhead: 2,
             arrowsize: 1.3,
-            arrowwidth: 2.2,
+            arrowwidth: 2.4,
             arrowcolor: outputPen,
             text: d.label,
             font: { color: outputPen, size: 12, family: 'JetBrains Mono, monospace' },
@@ -248,7 +292,7 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
             mode: 'lines',
             showlegend: false,
             hoverinfo: 'skip',
-            line: { color, width: 1.6 },
+            line: { color, width: 2 },
           });
           traces.push({
             x: xValues.map((x) => x + offset),
@@ -256,7 +300,8 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
             type: 'scatter',
             mode: 'markers',
             name,
-            marker: { color, size: 6.5, symbol },
+            hoverinfo: 'none',
+            marker: { color, size: 7.5, symbol },
           });
         };
 
@@ -276,7 +321,8 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
             mode: 'markers',
             name: '∠x[n] (rad)',
             yaxis: 'y2',
-            marker: { color: outputPen, size: 6.5, symbol: 'diamond' },
+            hoverinfo: 'none',
+            marker: { color: outputPen, size: 7.5, symbol: 'diamond' },
           });
         }
       }
@@ -289,45 +335,56 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
         plot_bgcolor: 'rgba(0,0,0,0)',
         uirevision: `${structureKey}|${fitRevision}|${lockAxes ? 'locked' : 'auto'}`,
         margin: {
-          l: 54,
-          r: isComplex && complexMode === 'mag-phase' ? 56 : 18,
-          t: isComplex ? 40 : 24,
-          b: 46,
+          l: 62,
+          r: isComplex && complexMode === 'mag-phase' ? 64 : 20,
+          t: isComplex ? 44 : 26,
+          b: 56,
         },
-        font: { color: inkColor, family: 'Source Serif 4, Georgia, serif', size: 13 },
+        font: { color: inkColor, family: 'Source Serif 4, Georgia, serif', size: 14 },
         xaxis: {
-          title: definition.domain === 'ct' ? 't (time)' : 'n (sample index)',
+          title: {
+            text: definition.domain === 'ct' ? 't (time)' : 'n (sample index)',
+            font: { size: 15, family: 'Source Serif 4, Georgia, serif', color: inkColor },
+            standoff: 10,
+          },
           range: xRange,
           autorange: false,
           gridcolor: gridColor,
           zerolinecolor: inkColor,
-          zerolinewidth: 1.4,
-          tickfont: { family: 'JetBrains Mono, monospace', size: 11, color: inkColor },
+          zerolinewidth: 1.5,
+          tickfont: { family: 'JetBrains Mono, monospace', size: 12, color: inkColor },
         },
         yaxis: {
-          title: definition.domain === 'ct' ? 'x(t)' : 'x[n]',
+          title: {
+            text: definition.domain === 'ct' ? 'x(t)' : 'x[n]',
+            font: { size: 15, family: 'Source Serif 4, Georgia, serif', color: inkColor },
+            standoff: 8,
+          },
           ...(activeYRange ? { range: activeYRange, autorange: false } : { autorange: true }),
           gridcolor: gridColor,
           zerolinecolor: inkColor,
-          zerolinewidth: 1.4,
-          tickfont: { family: 'JetBrains Mono, monospace', size: 11, color: inkColor },
+          zerolinewidth: 1.5,
+          tickfont: { family: 'JetBrains Mono, monospace', size: 12, color: inkColor },
         },
         ...(isComplex && complexMode === 'mag-phase'
           ? {
               yaxis2: {
-                title: 'Phase (rad)',
+                title: {
+                  text: 'Phase (rad)',
+                  font: { size: 14, family: 'Source Serif 4, Georgia, serif', color: outputPen },
+                },
                 overlaying: 'y',
                 side: 'right',
                 showgrid: false,
                 range: [-Math.PI - 0.3, Math.PI + 0.3],
-                tickfont: { family: 'JetBrains Mono, monospace', size: 11, color: outputPen },
+                tickfont: { family: 'JetBrains Mono, monospace', size: 12, color: outputPen },
               },
             }
           : {}),
-        legend: { orientation: 'h', y: 1.14, x: 0, font: { family: 'Hanken Grotesk, sans-serif', size: 12 } },
+        legend: { orientation: 'h', y: 1.14, x: 0, font: { family: 'Hanken Grotesk, sans-serif', size: 12.5 } },
         shapes,
         annotations,
-        hovermode: 'closest',
+        hovermode: false,
       };
 
       await Plotly.react(containerRef.current, traces as never[], layout as never, {
@@ -342,6 +399,156 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
       cancelled = true;
     };
   }, [evaluated, complexMode, theme, hasValidSamples, lockAxes, activeYRange, structureKey, fitRevision]);
+
+  const hideCrosshair = useCallback(() => {
+    if (crosshairLineRef.current) crosshairLineRef.current.style.opacity = '0';
+    if (crosshairDotRef.current) crosshairDotRef.current.style.opacity = '0';
+    if (crosshairPillRef.current) crosshairPillRef.current.style.opacity = '0';
+  }, []);
+
+  const showCrosshairAtIndex = useCallback(
+    (idx: number) => {
+      const stage = stageRef.current;
+      const gd = containerRef.current as PlotlyPlotDiv | null;
+      const lineEl = crosshairLineRef.current;
+      const dotEl = crosshairDotRef.current;
+      const pillEl = crosshairPillRef.current;
+      if (!stage || !gd || !lineEl || !dotEl || !pillEl || !hasValidSamples) return;
+      if (idx < 0 || idx >= evaluated.xValues.length) {
+        hideCrosshair();
+        return;
+      }
+
+      const dragLayer = gd.querySelector('.nsewdrag') as HTMLElement | null;
+      if (!dragLayer) return;
+      const stageRect = stage.getBoundingClientRect();
+      const dragRect = dragLayer.getBoundingClientRect();
+      if (dragRect.width <= 0 || dragRect.height <= 0) return;
+
+      const fallbackX: [number, number] =
+        evaluated.definition.domain === 'ct'
+          ? [evaluated.definition.tMin, evaluated.definition.tMax]
+          : [evaluated.definition.nMin - 0.5, evaluated.definition.nMax + 0.5];
+      const xRange = gd._fullLayout?.xaxis?.range ?? fallbackX;
+      const yRange = gd._fullLayout?.yaxis?.range ?? activeYRange;
+      const xSpan = xRange[1] - xRange[0];
+      if (!Number.isFinite(xSpan) || xSpan === 0) return;
+
+      const xv = evaluated.xValues[idx];
+      const fracX = (xv - xRange[0]) / xSpan;
+      if (fracX < -0.02 || fracX > 1.02) {
+        hideCrosshair();
+        return;
+      }
+
+      const clampedFracX = Math.max(0, Math.min(1, fracX));
+      const xPx = dragRect.left - stageRect.left + clampedFracX * dragRect.width;
+      const topOffset = dragRect.top - stageRect.top;
+
+      lineEl.style.top = `${topOffset}px`;
+      lineEl.style.height = `${dragRect.height}px`;
+      lineEl.style.transform = `translate3d(${xPx.toFixed(1)}px, 0, 0)`;
+      lineEl.style.opacity = '1';
+
+      const reVal = evaluated.re[idx];
+      const imVal = evaluated.im[idx];
+      const primaryY =
+        evaluated.isComplex && complexMode === 'mag-phase' && Number.isFinite(reVal) && Number.isFinite(imVal)
+          ? Math.hypot(reVal, imVal)
+          : reVal;
+
+      if (yRange && Number.isFinite(primaryY) && yRange[1] !== yRange[0]) {
+        const fracY = (yRange[1] - primaryY) / (yRange[1] - yRange[0]);
+        if (fracY >= 0 && fracY <= 1) {
+          const yPx = topOffset + fracY * dragRect.height;
+          dotEl.style.transform = `translate3d(${xPx.toFixed(1)}px, ${yPx.toFixed(1)}px, 0)`;
+          dotEl.style.opacity = '1';
+        } else {
+          dotEl.style.opacity = '0';
+        }
+      } else {
+        dotEl.style.opacity = '0';
+      }
+
+      const xText =
+        evaluated.definition.domain === 'ct' ? `t = ${xv.toFixed(3)}` : `n = ${Math.round(xv)}`;
+      let yText: string;
+      if (!evaluated.isComplex) {
+        yText = `${evaluated.definition.domain === 'ct' ? 'x(t)' : 'x[n]'} = ${formatCrosshairVal(reVal)}`;
+      } else if (complexMode === 're-im') {
+        const sign = imVal >= 0 ? '+' : '−';
+        yText = `x = ${formatCrosshairVal(reVal)} ${sign} j${formatCrosshairVal(Math.abs(imVal))}`;
+      } else {
+        const mag = Number.isFinite(reVal) && Number.isFinite(imVal) ? Math.hypot(reVal, imVal) : NaN;
+        const ph = Number.isFinite(reVal) && Number.isFinite(imVal) ? Math.atan2(imVal, reVal) : NaN;
+        yText = `|x| = ${formatCrosshairVal(mag)} · ∠${formatCrosshairVal(ph)} rad`;
+      }
+
+      pillEl.textContent = `${xText}  |  ${yText}`;
+      const pillW = pillEl.offsetWidth || 180;
+      const pillX = Math.max(8, Math.min(xPx - pillW / 2, stageRect.width - pillW - 8));
+      pillEl.style.transform = `translate3d(${pillX.toFixed(1)}px, 0, 0)`;
+      pillEl.style.opacity = '1';
+      focusIndexRef.current = idx;
+    },
+    [evaluated, complexMode, hasValidSamples, activeYRange, hideCrosshair]
+  );
+
+  // Keep keyboard-locked crosshair synced if expression/slider changes while focused
+  useEffect(() => {
+    if (stageRef.current === document.activeElement && focusIndexRef.current !== null && !loadingPlot) {
+      showCrosshairAtIndex(Math.min(focusIndexRef.current, Math.max(0, evaluated.xValues.length - 1)));
+    }
+  }, [evaluated, complexMode, loadingPlot, showCrosshairAtIndex]);
+
+  const handlePointerInspect = useCallback(
+    (clientX: number) => {
+      if (!hasValidSamples || loadingPlot) return;
+      const gd = containerRef.current as PlotlyPlotDiv | null;
+      if (!gd) return;
+      const dragLayer = gd.querySelector('.nsewdrag') as HTMLElement | null;
+      if (!dragLayer) return;
+      const rect = dragLayer.getBoundingClientRect();
+      if (rect.width <= 0 || clientX < rect.left || clientX > rect.right) {
+        hideCrosshair();
+        return;
+      }
+      const fallbackX: [number, number] =
+        evaluated.definition.domain === 'ct'
+          ? [evaluated.definition.tMin, evaluated.definition.tMax]
+          : [evaluated.definition.nMin - 0.5, evaluated.definition.nMax + 0.5];
+      const xRange = gd._fullLayout?.xaxis?.range ?? fallbackX;
+      const targetX = xRange[0] + ((clientX - rect.left) / rect.width) * (xRange[1] - xRange[0]);
+      const idx = findNearestSampleIndex(evaluated.xValues, targetX);
+      if (idx >= 0) showCrosshairAtIndex(idx);
+    },
+    [hasValidSamples, loadingPlot, evaluated, showCrosshairAtIndex, hideCrosshair]
+  );
+
+  const handleStageKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!hasValidSamples || evaluated.xValues.length === 0) return;
+    const total = evaluated.xValues.length;
+    const step = e.shiftKey ? Math.max(1, Math.floor(total / 20)) : 1;
+    let nextIdx = focusIndexRef.current ?? Math.floor(total / 2);
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      nextIdx = Math.min(total - 1, nextIdx + step);
+      showCrosshairAtIndex(nextIdx);
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      nextIdx = Math.max(0, nextIdx - step);
+      showCrosshairAtIndex(nextIdx);
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      showCrosshairAtIndex(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      showCrosshairAtIndex(total - 1);
+    } else if (e.key === 'Escape') {
+      focusIndexRef.current = null;
+      hideCrosshair();
+    }
+  };
 
   const tableRows = useMemo(() => {
     if (!hasValidSamples) return [];
@@ -394,8 +601,9 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
       >
         <div className="legend-items" style={{ minWidth: 0 }}>
           <span className="legend-swatch-item ui-sans" style={{ fontSize: '0.88rem' }}>
-            <svg width="22" height="8" viewBox="0 0 22 8" aria-hidden="true">
-              <line x1="0" y1="4" x2="22" y2="4" stroke="var(--pen-input)" strokeWidth="2.2" />
+            <svg width="24" height="10" viewBox="0 0 24 10" aria-hidden="true">
+              <rect x="0" y="5" width="24" height="4" fill="var(--pen-input-fill)" />
+              <line x1="0" y1="5" x2="24" y2="5" stroke="var(--pen-input)" strokeWidth="2.6" />
             </svg>
             <span>{evaluated.isComplex ? (complexMode === 're-im' ? 'Re{x}' : '|x|') : 'Input signal'}</span>
           </span>
@@ -525,10 +733,35 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
       </div>
 
       <div
+        ref={stageRef}
+        className="plot-stage"
+        tabIndex={hasValidSamples ? 0 : undefined}
+        aria-label={
+          hasValidSamples
+            ? 'Interactive signal plot. Hover, touch, or use Left and Right arrow keys to inspect t and x(t).'
+            : undefined
+        }
+        onPointerMove={(e) => handlePointerInspect(e.clientX)}
+        onPointerDown={(e) => handlePointerInspect(e.clientX)}
+        onPointerLeave={(e) => {
+          if (e.pointerType === 'mouse' && stageRef.current !== document.activeElement) {
+            hideCrosshair();
+          }
+        }}
+        onFocus={() => {
+          if (!hasValidSamples || loadingPlot) return;
+          const zeroIdx = findNearestSampleIndex(evaluated.xValues, 0);
+          showCrosshairAtIndex(focusIndexRef.current ?? (zeroIdx >= 0 ? zeroIdx : 0));
+        }}
+        onBlur={() => {
+          focusIndexRef.current = null;
+          hideCrosshair();
+        }}
+        onKeyDown={handleStageKeyDown}
         style={{
           position: 'relative',
           width: '100%',
-          height: 'clamp(280px, 46vh, 410px)',
+          height: 'clamp(340px, 54vh, 500px)',
           background: 'transparent',
         }}
       >
@@ -579,6 +812,18 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
               ref={containerRef}
               style={{ width: '100%', height: '100%', display: hasValidSamples ? 'block' : 'none' }}
             />
+            {!loadingPlot && (
+              <>
+                <div ref={crosshairLineRef} className="plot-crosshair-line" aria-hidden="true" />
+                <div ref={crosshairDotRef} className="plot-crosshair-dot" aria-hidden="true" />
+                <div
+                  ref={crosshairPillRef}
+                  className="plot-crosshair-pill mono tabular"
+                  role="status"
+                  aria-live="polite"
+                />
+              </>
+            )}
           </>
         )}
       </div>

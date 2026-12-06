@@ -197,7 +197,7 @@ export function ConvolutionPlots({ result, frame }: ConvolutionPlotsProps) {
           mode: 'lines',
           name: 'x(τ)',
           connectgaps: false,
-          line: { color: inputPen, width: 2 },
+          line: { color: inputPen, width: 2.5 },
         });
 
         const hSplit = splitAtDiscontinuities(
@@ -212,7 +212,7 @@ export function ConvolutionPlots({ result, frame }: ConvolutionPlotsProps) {
           mode: 'lines',
           name: 'h(t − τ)',
           connectgaps: false,
-          line: { color: outputPen, width: 2, dash: 'dash' },
+          line: { color: outputPen, width: 2.4, dash: 'dash' },
         });
 
         // Symbolic Dirac impulses for x(τ) and shifted h(t − τ)
@@ -291,7 +291,7 @@ export function ConvolutionPlots({ result, frame }: ConvolutionPlotsProps) {
             mode: 'lines',
             showlegend: false,
             hoverinfo: 'skip',
-            line: { color, width: 1.6 },
+            line: { color, width: 2 },
           });
           fig1Traces.push({
             x: result.tauValues.map((k) => k + offset),
@@ -299,7 +299,7 @@ export function ConvolutionPlots({ result, frame }: ConvolutionPlotsProps) {
             type: 'scatter',
             mode: 'markers',
             name,
-            marker: { color, size: 6.5, symbol },
+            marker: { color, size: 7.5, symbol },
           });
         };
         pushStem(result.xRe, 'x[k]', inputPen, -0.14, 'circle');
@@ -311,27 +311,35 @@ export function ConvolutionPlots({ result, frame }: ConvolutionPlotsProps) {
         paper_bgcolor: 'rgba(0,0,0,0)',
         plot_bgcolor: 'rgba(0,0,0,0)',
         uirevision: uiRev,
-        margin: { l: 50, r: 16, t: 18, b: 42 },
-        font: { color: inkColor, family: 'Source Serif 4, Georgia, serif', size: 12 },
+        margin: { l: 58, r: 18, t: 22, b: 50 },
+        font: { color: inkColor, family: 'Source Serif 4, Georgia, serif', size: 13.5 },
         showlegend: false,
         xaxis: {
-          title: config.domain === 'ct' ? 'τ (integration variable)' : 'k (summation index)',
+          title: {
+            text: config.domain === 'ct' ? 'τ (integration variable)' : 'k (summation index)',
+            font: { size: 14.5, family: 'Source Serif 4, Georgia, serif', color: inkColor },
+            standoff: 8,
+          },
           range: tauRange,
           autorange: false,
           gridcolor: gridColor,
           zerolinecolor: inkColor,
-          zerolinewidth: 1.3,
-          tickfont: { family: 'JetBrains Mono, monospace', size: 11, color: inkColor },
+          zerolinewidth: 1.5,
+          tickfont: { family: 'JetBrains Mono, monospace', size: 12, color: inkColor },
         },
         yaxis: {
-          title: config.domain === 'ct' ? 'Amplitude' : 'Sample value',
+          title: {
+            text: config.domain === 'ct' ? 'Amplitude' : 'Sample value',
+            font: { size: 14.5, family: 'Source Serif 4, Georgia, serif', color: inkColor },
+            standoff: 8,
+          },
           ...(lockAxes
             ? { range: lockedRef.current.overlapY, autorange: false }
             : { autorange: true }),
           gridcolor: gridColor,
           zerolinecolor: inkColor,
-          zerolinewidth: 1.3,
-          tickfont: { family: 'JetBrains Mono, monospace', size: 11, color: inkColor },
+          zerolinewidth: 1.5,
+          tickfont: { family: 'JetBrains Mono, monospace', size: 12, color: inkColor },
         },
         shapes: fig1Shapes,
         annotations: fig1Annotations,
@@ -365,7 +373,7 @@ export function ConvolutionPlots({ result, frame }: ConvolutionPlotsProps) {
           mode: 'lines',
           name: 'y(t) = (x * h)(t)',
           connectgaps: false,
-          line: { color: outputPen, width: 2.2 },
+          line: { color: outputPen, width: 2.6 },
         });
         fig2Traces.push({
           x: [frame.cursor],
@@ -421,7 +429,7 @@ export function ConvolutionPlots({ result, frame }: ConvolutionPlotsProps) {
           mode: 'lines',
           showlegend: false,
           hoverinfo: 'skip',
-          line: { color: outputPen, width: 1.6 },
+          line: { color: outputPen, width: 2 },
         });
         fig2Traces.push({
           x: result.outAxis,
@@ -429,7 +437,7 @@ export function ConvolutionPlots({ result, frame }: ConvolutionPlotsProps) {
           type: 'scatter',
           mode: 'markers',
           name: 'y[n]',
-          marker: { color: outputPen, size: 6.5 },
+          marker: { color: outputPen, size: 7.5 },
         });
         fig2Traces.push({
           x: [frame.cursor],
@@ -449,27 +457,35 @@ export function ConvolutionPlots({ result, frame }: ConvolutionPlotsProps) {
         paper_bgcolor: 'rgba(0,0,0,0)',
         plot_bgcolor: 'rgba(0,0,0,0)',
         uirevision: uiRev,
-        margin: { l: 50, r: 16, t: 18, b: 42 },
-        font: { color: inkColor, family: 'Source Serif 4, Georgia, serif', size: 12 },
+        margin: { l: 58, r: 18, t: 22, b: 50 },
+        font: { color: inkColor, family: 'Source Serif 4, Georgia, serif', size: 13.5 },
         showlegend: false,
         xaxis: {
-          title: config.domain === 'ct' ? 't (shift / output time)' : 'n (shift / output index)',
+          title: {
+            text: config.domain === 'ct' ? 't (shift / output time)' : 'n (shift / output index)',
+            font: { size: 14.5, family: 'Source Serif 4, Georgia, serif', color: inkColor },
+            standoff: 8,
+          },
           range: outRange,
           autorange: false,
           gridcolor: gridColor,
           zerolinecolor: inkColor,
-          zerolinewidth: 1.3,
-          tickfont: { family: 'JetBrains Mono, monospace', size: 11, color: inkColor },
+          zerolinewidth: 1.5,
+          tickfont: { family: 'JetBrains Mono, monospace', size: 12, color: inkColor },
         },
         yaxis: {
-          title: config.domain === 'ct' ? 'y(t)' : 'y[n]',
+          title: {
+            text: config.domain === 'ct' ? 'y(t)' : 'y[n]',
+            font: { size: 14.5, family: 'Source Serif 4, Georgia, serif', color: inkColor },
+            standoff: 8,
+          },
           ...(lockAxes
             ? { range: lockedRef.current.outY, autorange: false }
             : { autorange: true }),
           gridcolor: gridColor,
           zerolinecolor: inkColor,
-          zerolinewidth: 1.3,
-          tickfont: { family: 'JetBrains Mono, monospace', size: 11, color: inkColor },
+          zerolinewidth: 1.5,
+          tickfont: { family: 'JetBrains Mono, monospace', size: 12, color: inkColor },
         },
         shapes: fig2Shapes,
         annotations: fig2Annotations,
@@ -576,7 +592,7 @@ export function ConvolutionPlots({ result, frame }: ConvolutionPlotsProps) {
           </div>
         </div>
 
-        <div style={{ position: 'relative', width: '100%', height: 'clamp(220px, 32vh, 290px)' }}>
+        <div style={{ position: 'relative', width: '100%', height: 'clamp(250px, 36vh, 330px)' }}>
           {!hasValidSamples ? (
             <div
               style={{
@@ -669,7 +685,7 @@ export function ConvolutionPlots({ result, frame }: ConvolutionPlotsProps) {
           </button>
         </div>
 
-        <div style={{ position: 'relative', width: '100%', height: 'clamp(220px, 32vh, 290px)' }}>
+        <div style={{ position: 'relative', width: '100%', height: 'clamp(240px, 34vh, 310px)' }}>
           {hasValidSamples && <div ref={fig2Ref} style={{ width: '100%', height: '100%' }} />}
         </div>
 

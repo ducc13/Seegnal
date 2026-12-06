@@ -1079,3 +1079,64 @@ a {
   padding-left: max(1.25rem, env(safe-area-inset-left));
   padding-right: max(1.25rem, env(safe-area-inset-right));
 }
+
+/* Interactive plot stage & GPU-composited crosshair readout */
+.plot-stage {
+  border-radius: var(--r-sm);
+  outline: none;
+}
+
+.plot-stage:focus-visible {
+  box-shadow: 0 0 0 2px var(--paper-card), 0 0 0 4px var(--pen-input);
+}
+
+.plot-crosshair-line {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1.5px;
+  background: var(--ink-muted);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 6;
+  transition: opacity 110ms ease;
+  will-change: transform, opacity;
+}
+
+.plot-crosshair-dot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  margin-top: -4.5px;
+  border-radius: 50%;
+  background: var(--paper-card);
+  border: 2.5px solid var(--pen-input);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 7;
+  transition: opacity 110ms ease;
+  will-change: transform, opacity;
+}
+
+.plot-crosshair-pill {
+  position: absolute;
+  left: 0;
+  top: 6px;
+  padding: 0.22rem 0.6rem;
+  border-radius: var(--r-pill);
+  background: var(--paper-card);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-panel);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 8;
+  transition: opacity 110ms ease;
+  will-change: transform, opacity;
+}
