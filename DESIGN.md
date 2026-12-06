@@ -11,14 +11,14 @@ colors:
   pen-input-light: "#1d4e89"
   pen-output-light: "#c8452b"
   pen-highlight-solid: "#f2d45c"
-  paper-dark: "#181c24"
-  paper-card-dark: "#1f242e"
-  grid-minor-dark: "#1b2029"
-  grid-major-dark: "#202632"
-  ink-dark: "#edf1f7"
-  ink-secondary-dark: "#bcc6d6"
-  pen-input-dark: "#79b4f2"
-  pen-output-dark: "#ef8269"
+  paper-dark: "#1e1a16"
+  paper-card-dark: "#27221d"
+  grid-minor-dark: "#2a251f"
+  grid-major-dark: "#352f27"
+  ink-dark: "#f3ece0"
+  ink-secondary-dark: "#cfc5b4"
+  pen-input-dark: "#7db4ec"
+  pen-output-dark: "#ef836b"
 typography:
   display:
     fontFamily: "Source Serif 4, Georgia, serif"
@@ -63,9 +63,9 @@ typography:
     lineHeight: 1.18
     letterSpacing: "0em"
 rounded:
-  sm: "2px"
-  md: "3px"
-  lg: "4px"
+  sm: "8px"
+  md: "10px"
+  lg: "12px"
 spacing:
   xs: "4px"
   sm: "8px"
@@ -102,8 +102,9 @@ Seegnal looks and feels like a student's well-kept engineering notebook rather t
 
 All color variables live in `src/styles/tokens.css`.
 
-- **Paper & Grid (Light default):** Warm cream `#F4EFE3` (`--paper`), ruled with whisper-quiet `#EBE8DE` minor 20px cells and `#DFE0D7` major lines every 5 cells (100px) so `#B6AFA1` sheet borders stay clearly crisper than paper ruling, while plots use `#C8D5D1` (`--plot-grid`). Notebook sheets use `#FAF6EC` (`--paper-card`).
-- **Night Notebook (Dark mode):** Cool bluish charcoal-slate `#181C24` (`--paper`), quiet `#1B2029` / `#202632` grid behind `#3C4759` sheet borders (with `#293242` `--plot-grid`), cool paper ink `#EDF1F7`, and lightened pen colors—never mechanically inverted and never saturated bright navy.
+- **Paper & Grid (Light default):** Warm cream `#F4EFE3` (`--paper`), ruled with whisper-quiet `#EBE8DE` minor 20px cells and `#DFE0D7` major lines every 5 cells (100px) so paper layers breathe cleanly, while plots use `#C8D5D1` (`--plot-grid`). Notebook sheets use `#FAF6EC` (`--paper-card`) and recessed benches use `#ECE5D5` (`--paper-inset`).
+- **Night Notebook (Dark mode):** Warm charcoal paper `#1E1A16` (`--paper`), faint warm `#2A251F` / `#352F27` grid (plots `#3B342B`), cream ink `#F3ECE0`, warm `#27221D` sheets, and lightened pen colors—never mechanically inverted and never cold navy.
+- **Depth & Geometry:** Moderate radii (`10px–12px` panels/figures, `8px` controls, full-pill `999px` chips) with restrained warm shadows (`--shadow-panel`, `--shadow-hero`, `--shadow-popover`) creating clear paper-on-desk layering.
 - **Fixed Three-Pen Meaning:**
   1. **Input Signal Pen (`--pen-input`):** Deep ink blue (`#1D4E89` light / `#79B4F2` dark) for primary CTAs, `x(t)` / `x[n]` / `Re{x}` / `|x|` curves, active nav states, and `WHY:` callouts.
   2. **Output / Impulse Pen (`--pen-output`):** Vermilion (`#C8452B` light / `#EF8269` dark; `#962814` / `#F59B87` for small text) for `Im{x}`, `∠Phase`, Dirac `δ(t)` impulse arrows, handwritten margin notes, and syntax errors.

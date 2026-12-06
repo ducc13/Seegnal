@@ -8,10 +8,11 @@
   /* Motion (explanatory only, snappy easing) */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 
-  /* Crisp notebook geometry (2-4px corners) */
-  --r-sm: 2px;
-  --r-md: 3px;
-  --r-lg: 4px;
+  /* Moderate notebook geometry: 10-12px panels/figures, 8px controls, full pills for chips */
+  --r-sm: 8px;
+  --r-md: 10px;
+  --r-lg: 12px;
+  --r-pill: 999px;
 
   /* Graph paper grid scale */
   --grid-cell: 20px;
@@ -31,26 +32,32 @@
   /* Paper & surfaces */
   --paper: #f4efe3;
   --paper-card: #faf6ec;
-  --paper-inset: #ede6d6;
+  --paper-inset: #ece5d5;
 
   /* Graph paper grid (whisper-quiet background ruling) */
   --grid-minor: #ebe8de;
   --grid-major: #dfe0d7;
   --plot-grid: #c8d5d1;
 
-  /* Ink & borders (distinctly crisper than background grid lines) */
+  /* Ink & borders */
   --ink: #1f2430;
   --ink-secondary: #434c5e;
   --ink-muted: #525c70;
-  --border-hairline: #b6afa1;
-  --border-strong: #828894;
+  --border-hairline: rgba(31, 36, 48, 0.14);
+  --border-strong: rgba(31, 36, 48, 0.28);
+
+  /* Restrained warm paper-on-desk shadows */
+  --shadow-panel: 0 1px 2px rgba(31, 36, 48, 0.05), 0 4px 12px -4px rgba(48, 40, 26, 0.06);
+  --shadow-hero: 0 2px 6px rgba(31, 36, 48, 0.06), 0 16px 36px -12px rgba(48, 40, 26, 0.12);
+  --shadow-popover: 0 4px 12px rgba(31, 36, 48, 0.08), 0 18px 40px -10px rgba(48, 40, 26, 0.16);
 
   /* Three fixed pen colours */
   /* 1. Input signal pen: deep ink blue */
   --pen-input: #1d4e89;
   --pen-input-hover: #163c6b;
   --pen-input-on: #faf6ec;
-  --pen-input-wash: rgba(29, 78, 137, 0.08);
+  --pen-input-wash: rgba(29, 78, 137, 0.09);
+  --pen-input-fill: rgba(29, 78, 137, 0.11);
 
   /* 2. Output / spectrum / impulse pen: vermilion */
   --pen-output: #c8452b;
@@ -68,42 +75,48 @@
   --scrollbar-thumb: #bfb8a8;
 }
 
-/* Designed "night" notebook mode: cool bluish charcoal-slate paper & crisp ink */
+/* Designed "night" notebook mode: warm dark charcoal paper, faint warm grid & cream ink */
 [data-theme='dark'] {
   color-scheme: dark;
 
-  /* Bluish charcoal-slate paper & surfaces */
-  --paper: #181c24;
-  --paper-card: #1f242e;
-  --paper-inset: #13161d;
+  /* Warm dark charcoal paper & layered surfaces (no cold navy) */
+  --paper: #1e1a16;
+  --paper-card: #27221d;
+  --paper-inset: #161310;
 
-  /* Subtle cool slate-blue graph grid (whisper-quiet behind ruled sheets) */
-  --grid-minor: #1b2029;
-  --grid-major: #202632;
-  --plot-grid: #293242;
+  /* Visible faint warm graph grid */
+  --grid-minor: #2a251f;
+  --grid-major: #352f27;
+  --plot-grid: #3b342b;
 
-  /* Crisp cool paper ink & ruled borders */
-  --ink: #edf1f7;
-  --ink-secondary: #bcc6d6;
-  --ink-muted: #96a3b8;
-  --border-hairline: #3c4759;
-  --border-strong: #637086;
+  /* Cream ink & subtle warm edges */
+  --ink: #f3ece0;
+  --ink-secondary: #cfc5b4;
+  --ink-muted: #a69c8b;
+  --border-hairline: rgba(243, 236, 224, 0.12);
+  --border-strong: rgba(243, 236, 224, 0.25);
 
-  /* Lightened three pen colours for dark paper contrast */
-  --pen-input: #79b4f2;
-  --pen-input-hover: #99c8f7;
-  --pen-input-on: #111620;
-  --pen-input-wash: rgba(121, 180, 242, 0.14);
+  /* Restrained warm dark shadows for paper-on-desk depth */
+  --shadow-panel: 0 2px 4px rgba(0, 0, 0, 0.28), 0 8px 18px -6px rgba(0, 0, 0, 0.36);
+  --shadow-hero: 0 4px 10px rgba(0, 0, 0, 0.35), 0 20px 44px -12px rgba(0, 0, 0, 0.52);
+  --shadow-popover: 0 6px 16px rgba(0, 0, 0, 0.4), 0 22px 48px -12px rgba(0, 0, 0, 0.62);
 
-  --pen-output: #ef8269;
-  --pen-output-text: #f59b87;
-  --pen-output-wash: rgba(239, 130, 105, 0.14);
+  /* Lightened three pen colours for warm charcoal paper contrast */
+  --pen-input: #7db4ec;
+  --pen-input-hover: #9bc7f4;
+  --pen-input-on: #161310;
+  --pen-input-wash: rgba(125, 180, 236, 0.15);
+  --pen-input-fill: rgba(125, 180, 236, 0.14);
+
+  --pen-output: #ef836b;
+  --pen-output-text: #f59d88;
+  --pen-output-wash: rgba(239, 131, 107, 0.14);
 
   --pen-highlight: rgba(242, 212, 92, 0.22);
   --pen-highlight-solid: #ebd05e;
   --pen-highlight-border: #bda138;
 
-  --ref-curve: #a7b3c6;
-  --success-text: #6fd18e;
-  --scrollbar-thumb: #3b4556;
+  --ref-curve: #b5ab9a;
+  --success-text: #74d492;
+  --scrollbar-thumb: #463f36;
 }

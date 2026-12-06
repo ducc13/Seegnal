@@ -31,7 +31,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     document.documentElement.setAttribute('data-theme', theme);
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', theme === 'light' ? '#f4efe3' : '#181c24');
+      metaTheme.setAttribute('content', theme === 'light' ? '#f4efe3' : '#1e1a16');
     }
     try {
       localStorage.setItem('seegnal-theme', theme);

@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { ExternalLink, Moon, Sun } from 'lucide-react';
+import { ChevronDown, ExternalLink, Layers, Moon, Sun } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 
 export const GITHUB_REPO_URL = 'https://github.com/ducc13/Seegnal';
@@ -94,6 +94,37 @@ export function Layout({ children }: { children: ReactNode }) {
   const { theme, toggleTheme } = useTheme();
   const location = useLocation();
   const isLabRoute = location.pathname.startsWith('/lab');
+  const [modulesOpen, setModulesOpen] = useState(false);
+  const menuWrapRef = useRef<HTMLDivElement | null>(null);
+
+  const activeModules = SYLLABUS_MODULES.filter((m) => m.active);
+  const upcomingModules = SYLLABUS_MODULES.filter((m) => !m.active);
+  const currentModule = SYLLABUS_MODULES.find((m) =>
+    m.path === '/lab' ? location.pathname === '/lab' : location.pathname.startsWith(m.path)
+  );
+
+  // Close Modules menu on route change, Escape, or outside click
+  useEffect(() => {
+    setModulesOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!modulesOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setModulesOpen(false);
+    };
+    const handleClick = (e: MouseEvent) => {
+      if (menuWrapRef.current && !menuWrapRef.current.contains(e.target as Node)) {
+        setModulesOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    window.addEventListener('mousedown', handleClick);
+    return () => {
+      window.removeEventListener('keydown', handleKey);
+      window.removeEventListener('mousedown', handleClick);
+    };
+  }, [modulesOpen]);
 
   return (
     <div className="app-shell">
@@ -134,19 +165,76 @@ export function Layout({ children }: { children: ReactNode }) {
       </header>
 
       {isLabRoute && (
-        <nav className="lab-nav-strip" aria-label="Lab modules">
-          <div className="lab-nav-inner">
-            {SYLLABUS_MODULES.map((mod) => (
-              <NavLink
-                key={mod.path}
-                to={mod.path}
-                end={mod.path === '/lab'}
-                className={({ isActive }) => `nav-pill${isActive ? ' active' : ''}`}
+        <nav className="lab-subbar" aria-label="Lab modules">
+          <div className="lab-subbar-inner">
+            <div className="lab-live-tabs">
+              {activeModules.map((mod) => (
+                <NavLink
+                  key={mod.path}
+                  to={mod.path}
+                  end={mod.path === '/lab'}
+                  className={({ isActive }) => `nav-pill${isActive ? ' active' : ''}`}
+                >
+                  <span>{mod.label}</span>
+                </NavLink>
+              ))}
+            </div>
+
+            <div className="modules-menu-wrap" ref={menuWrapRef}>
+              <button
+                type="button"
+                className={`btn btn-sm modules-menu-trigger${modulesOpen ? ' is-open' : ''}`}
+                aria-expanded={modulesOpen}
+                aria-haspopup="menu"
+                onClick={() => setModulesOpen((o) => !o)}
               >
-                <span>{mod.label}</span>
-                {!mod.active && <span className="soon-badge">coming soon</span>}
-              </NavLink>
-            ))}
+                <Layers size={14} aria-hidden="true" />
+                <span>
+                  Modules
+                  {currentModule && !currentModule.active ? `: ${currentModule.label}` : ''}
+                </span>
+                <ChevronDown
+                  size={14}
+                  aria-hidden="true"
+                  style={{
+                    transform: modulesOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                    transition: 'transform 160ms var(--ease-out)',
+                  }}
+                />
+              </button>
+
+              {modulesOpen && (
+                <div className="modules-popover" role="menu" aria-label="All lab modules">
+                  <div className="modules-popover-group-label">Interactive now</div>
+                  {activeModules.map((mod) => (
+                    <NavLink
+                      key={mod.path}
+                      to={mod.path}
+                      end={mod.path === '/lab'}
+                      role="menuitem"
+                      className={({ isActive }) => `modules-popover-item${isActive ? ' active' : ''}`}
+                    >
+                      <span>{mod.label}</span>
+                      <span className="modules-live-dot">Live</span>
+                    </NavLink>
+                  ))}
+
+                  <div className="modules-popover-divider" />
+                  <div className="modules-popover-group-label">Upcoming syllabus modules</div>
+                  {upcomingModules.map((mod) => (
+                    <NavLink
+                      key={mod.path}
+                      to={mod.path}
+                      role="menuitem"
+                      className={({ isActive }) => `modules-popover-item${isActive ? ' active' : ''}`}
+                    >
+                      <span>{mod.label}</span>
+                      <span className="soon-badge">coming soon</span>
+                    </NavLink>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </nav>
       )}

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, Check, Copy, Plus, Send, Sliders, Trash2 } from 'lucide-react';
 import { MarginNote } from '../components/MarginNote';
+import { PresetSparkline } from '../components/PresetSparkline';
 import { SignalPlot } from '../components/SignalPlot';
 import { TeachingPanel } from '../components/TeachingPanel';
 import { useSignalContext } from '../context/SignalContext';
@@ -140,29 +141,19 @@ export function PlaygroundPage() {
   const chips = activeSignal.domain === 'ct' ? QUICK_CHIPS_CT : QUICK_CHIPS_DT;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.5rem' }}>
-        <h1 style={{ margin: 0, fontSize: '1.75rem', fontWeight: 600 }}>Signal Playground</h1>
-        <span style={{ fontSize: '0.98rem', color: 'var(--ink-secondary)' }}>
-          Type any continuous or discrete expression, adjust parameters live, and inspect the waveform on graph paper.
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+      <div className="lab-header-row">
+        <h1 className="lab-title">Signal Playground</h1>
+        <span className="lab-subtitle">
+          Type any continuous or discrete expression, adjust parameters live, and inspect the waveform.
         </span>
       </div>
 
-      {/* Top Toolbar: Presets + Share */}
-      <div
-        className="notebook-sheet"
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '0.7rem',
-          padding: '0.8rem 1rem',
-        }}
-      >
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
-          <span className="ui-sans" style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--ink-muted)', marginRight: '0.2rem' }}>
-            Presets:
+      {/* Top Toolbar: Live Sparkline Presets + Share */}
+      <div className="preset-bar">
+        <div className="preset-scroll-row" role="group" aria-label="Signal presets">
+          <span className="ui-sans" style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--ink-muted)', flexShrink: 0, marginRight: '0.15rem' }}>
+            Presets
           </span>
           {SIGNAL_PRESETS.map((preset) => {
             const isSelected = activeSignal.id === preset.id;
@@ -170,21 +161,18 @@ export function PlaygroundPage() {
               <button
                 key={preset.id}
                 type="button"
-                className="btn btn-sm"
-                style={{
-                  background: isSelected ? 'var(--pen-input-wash)' : undefined,
-                  borderColor: isSelected ? 'var(--pen-input)' : undefined,
-                  color: isSelected ? 'var(--pen-input)' : undefined,
-                }}
+                className={`preset-chip${isSelected ? ' is-selected' : ''}`}
+                aria-pressed={isSelected}
                 onClick={() => setActiveSignal(structuredClone(preset))}
               >
-                {preset.name}
+                <PresetSparkline preset={preset} />
+                <span>{preset.name}</span>
               </button>
             );
           })}
         </div>
 
-        <button type="button" className="btn btn-sm" onClick={handleCopyShareLink}>
+        <button type="button" className="btn btn-sm" onClick={handleCopyShareLink} style={{ flexShrink: 0 }}>
           {copiedLink ? <Check size={14} style={{ color: 'var(--success-text)' }} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
           {copiedLink ? 'Copied link!' : 'Share link'}
         </button>
@@ -263,8 +251,7 @@ export function PlaygroundPage() {
                   <button
                     key={chip}
                     type="button"
-                    className="btn btn-sm mono"
-                    style={{ fontSize: '0.82rem', padding: '0.25rem 0.55rem' }}
+                    className="chip-pill"
                     onClick={() =>
                       updateSignal(
                         {

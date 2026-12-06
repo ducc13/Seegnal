@@ -217,10 +217,10 @@ export function ConvolutionPage() {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.5rem' }}>
-        <h1 style={{ margin: 0, fontSize: '1.75rem', fontWeight: 600 }}>Convolution Lab</h1>
-        <span style={{ fontSize: '0.98rem', color: 'var(--ink-secondary)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+      <div className="lab-header-row">
+        <h1 className="lab-title">Convolution Lab</h1>
+        <span className="lab-subtitle">
           Flip <code className="mono">h</code>, slide across <code className="mono">x</code>, and watch the overlap integral build{' '}
           <code className="mono">y = x * h</code> live.
         </span>
@@ -247,20 +247,10 @@ export function ConvolutionPage() {
       )}
 
       {/* Top Preset Bar */}
-      <div
-        className="notebook-sheet"
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '0.7rem',
-          padding: '0.8rem 1rem',
-        }}
-      >
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
-          <span className="ui-sans" style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--ink-muted)', marginRight: '0.2rem' }}>
-            Presets:
+      <div className="preset-bar">
+        <div className="preset-scroll-row" role="group" aria-label="Convolution presets">
+          <span className="ui-sans" style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--ink-muted)', flexShrink: 0, marginRight: '0.15rem' }}>
+            Presets
           </span>
           {CONVOLUTION_PRESETS.map((preset) => {
             const isSelected = config.id === preset.id;
@@ -268,12 +258,8 @@ export function ConvolutionPage() {
               <button
                 key={preset.id}
                 type="button"
-                className="btn btn-sm"
-                style={{
-                  background: isSelected ? 'var(--pen-input-wash)' : undefined,
-                  borderColor: isSelected ? 'var(--pen-input)' : undefined,
-                  color: isSelected ? 'var(--pen-input)' : undefined,
-                }}
+                className={`preset-chip${isSelected ? ' is-selected' : ''}`}
+                aria-pressed={isSelected}
                 onClick={() => handleSelectPreset(preset)}
               >
                 {preset.name}
@@ -282,7 +268,7 @@ export function ConvolutionPage() {
           })}
         </div>
 
-        <button type="button" className="btn btn-sm" onClick={handleSendToPlayground}>
+        <button type="button" className="btn btn-sm" onClick={handleSendToPlayground} style={{ flexShrink: 0 }}>
           <Send size={14} aria-hidden="true" />
           Edit x in Playground
         </button>
@@ -358,8 +344,7 @@ export function ConvolutionPage() {
                     <button
                       key={`x-${chip}`}
                       type="button"
-                      className="btn btn-sm mono"
-                      style={{ fontSize: '0.8rem', padding: '0.2rem 0.5rem' }}
+                      className="chip-pill"
                       onClick={() => applyExpressionsAndAutoFit(chip, config.hExpression)}
                     >
                       {chip}
@@ -415,8 +400,7 @@ export function ConvolutionPage() {
                     <button
                       key={`h-${chip}`}
                       type="button"
-                      className="btn btn-sm mono"
-                      style={{ fontSize: '0.8rem', padding: '0.2rem 0.5rem' }}
+                      className="chip-pill"
                       onClick={() => applyExpressionsAndAutoFit(config.xExpression, chip)}
                     >
                       {chip}
