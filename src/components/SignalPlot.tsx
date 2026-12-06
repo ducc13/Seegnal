@@ -32,6 +32,57 @@ function formatCrosshairVal(v: number): string {
   return Math.abs(v) < 1e-4 && v !== 0 ? v.toExponential(2) : v.toFixed(3);
 }
 
+function buildGhostSvgPath(
+  evaluated: EvaluatedSignal,
+  complexMode: 're-im' | 'mag-phase',
+  xRange: [number, number],
+  yRange: [number, number],
+  width: number,
+  height: number
+): string {
+  const { definition, xValues, re, im, discontinuityIndices, isComplex } = evaluated;
+  const xSpan = xRange[1] - xRange[0];
+  const ySpan = yRange[1] - yRange[0];
+  if (xSpan === 0 || ySpan === 0 || xValues.length === 0) return '';
+
+  const toX = (xv: number) => ((xv - xRange[0]) / xSpan) * width;
+  const toY = (yv: number) => ((yRange[1] - yv) / ySpan) * height;
+  const values =
+    isComplex && complexMode === 'mag-phase'
+      ? re.map((r, i) => (Number.isFinite(r) && Number.isFinite(im[i]) ? Math.hypot(r, im[i]) : NaN))
+      : re;
+
+  const cmds: string[] = [];
+  if (definition.domain === 'ct') {
+    const breaks = new Set(discontinuityIndices);
+    let penDown = false;
+    // Downsample ghost polyline slightly if huge for lightweight SVG rendering
+    const step = xValues.length > 1600 ? Math.ceil(xValues.length / 800) : 1;
+    for (let i = 0; i < xValues.length; i += step) {
+      const yv = values[i];
+      if (!Number.isFinite(yv)) {
+        penDown = false;
+        continue;
+      }
+      const px = toX(xValues[i]);
+      const py = toY(yv);
+      cmds.push(`${penDown ? 'L' : 'M'}${px.toFixed(1)} ${py.toFixed(1)}`);
+      penDown = !breaks.has(i);
+    }
+  } else {
+    const zeroY = Math.max(0, Math.min(height, toY(0)));
+    for (let i = 0; i < xValues.length; i++) {
+      const yv = values[i];
+      if (!Number.isFinite(yv)) continue;
+      const px = toX(xValues[i]);
+      const py = toY(yv);
+      cmds.push(`M${px.toFixed(1)} ${zeroY.toFixed(1)} L${px.toFixed(1)} ${py.toFixed(1)}`);
+      cmds.push(`M${(px - 2.5).toFixed(1)} ${py.toFixed(1)} L${(px + 2.5).toFixed(1)} ${py.toFixed(1)}`);
+    }
+  }
+  return cmds.join(' ');
+}
+
 type PlotlyInstance = (typeof import('plotly.js-dist-min'))['default'];
 
 interface SignalPlotProps {
@@ -118,6 +169,16 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
   const crosshairLineRef = useRef<HTMLDivElement | null>(null);
   const crosshairDotRef = useRef<HTMLDivElement | null>(null);
   const crosshairPillRef = useRef<HTMLDivElement | null>(null);
+  const ghostSvgRef = useRef<SVGSVGElement | null>(null);
+  const ghostPathRef = useRef<SVGPathElement | null>(null);
+  const ghostAnimRef = useRef<Animation | null>(null);
+  const lastDrawnStructureRef = useRef<string>('');
+  const prevSnapshotRef = useRef<{
+    evaluated: EvaluatedSignal;
+    complexMode: 're-im' | 'mag-phase';
+    xRange: [number, number];
+    yRange: [number, number];
+  } | null>(null);
   const focusIndexRef = useRef<number | null>(null);
   const plotlyRef = useRef<PlotlyInstance | null>(null);
   const [loadingPlot, setLoadingPlot] = useState(true);
@@ -163,6 +224,53 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
       setLoadingPlot(false);
 
       const Plotly = plotlyRef.current;
+      const prefersReducedMotion =
+        typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const stageEl = stageRef.current;
+      const gdBefore = containerRef.current as PlotlyPlotDiv;
+      const prevSnap = prevSnapshotRef.current;
+
+      // Capture fading ghost trace of the previous curve before replacing the plot
+      if (
+        !prefersReducedMotion &&
+        stageEl &&
+        prevSnap &&
+        prevSnap.evaluated !== evaluated &&
+        ghostSvgRef.current &&
+        ghostPathRef.current
+      ) {
+        const dragLayerBefore = gdBefore.querySelector('.nsewdrag') as HTMLElement | null;
+        if (dragLayerBefore) {
+          const stageRect = stageEl.getBoundingClientRect();
+          const dragRect = dragLayerBefore.getBoundingClientRect();
+          if (dragRect.width > 10 && dragRect.height > 10) {
+            const pathD = buildGhostSvgPath(
+              prevSnap.evaluated,
+              prevSnap.complexMode,
+              prevSnap.xRange,
+              prevSnap.yRange,
+              dragRect.width,
+              dragRect.height
+            );
+            if (pathD) {
+              const svg = ghostSvgRef.current;
+              svg.style.left = `${dragRect.left - stageRect.left}px`;
+              svg.style.top = `${dragRect.top - stageRect.top}px`;
+              svg.style.width = `${dragRect.width}px`;
+              svg.style.height = `${dragRect.height}px`;
+              svg.setAttribute('viewBox', `0 0 ${dragRect.width.toFixed(1)} ${dragRect.height.toFixed(1)}`);
+              ghostPathRef.current.setAttribute('d', pathD);
+              ghostAnimRef.current?.cancel();
+              ghostAnimRef.current = svg.animate([{ opacity: 0.42 }, { opacity: 0 }], {
+                duration: 600,
+                easing: 'cubic-bezier(0.23, 1, 0.32, 1)',
+                fill: 'forwards',
+              });
+            }
+          }
+        }
+      }
+
       const gridColor = readCssToken('--plot-grid', '#c8d5d1');
       const inkColor = readCssToken('--ink', '#1f2430');
       const inputPen = readCssToken('--pen-input', '#1d4e89');
@@ -392,6 +500,39 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
         displaylogo: false,
         modeBarButtonsToRemove: ['lasso2d', 'select2d'],
       });
+      if (cancelled || !containerRef.current) return;
+
+      const gdAfter = containerRef.current as PlotlyPlotDiv;
+      const renderedXRange: [number, number] = gdAfter._fullLayout?.xaxis?.range
+        ? [gdAfter._fullLayout.xaxis.range[0], gdAfter._fullLayout.xaxis.range[1]]
+        : xRange;
+      const renderedYRange: [number, number] | undefined = gdAfter._fullLayout?.yaxis?.range
+        ? [gdAfter._fullLayout.yaxis.range[0], gdAfter._fullLayout.yaxis.range[1]]
+        : activeYRange;
+      if (renderedYRange) {
+        prevSnapshotRef.current = {
+          evaluated,
+          complexMode,
+          xRange: renderedXRange,
+          yRange: renderedYRange,
+        };
+      }
+
+      // Quick left-to-right "pen draw" on first mount or substantial signal change (never on slider drag)
+      if (!prefersReducedMotion && lastDrawnStructureRef.current !== structureKey) {
+        lastDrawnStructureRef.current = structureKey;
+        const scatterLayer = containerRef.current.querySelector('.scatterlayer') as SVGGElement | null;
+        if (scatterLayer?.animate) {
+          try {
+            scatterLayer.animate(
+              [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }],
+              { duration: 500, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' }
+            );
+          } catch {
+            // Skip gracefully if SVG clip-path animation is unsupported
+          }
+        }
+      }
     };
 
     renderPlot();
@@ -581,12 +722,25 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
     evaluated.diracs.length > 0 ? ` and ${evaluated.diracs.length} Dirac impulses` : ''
   }.`;
 
-  const marginNoteText =
+  const reactiveNote: { key: string; text: string } | null =
     evaluated.diracs.length > 0
-      ? 'Dirac impulses have infinite height — arrows mark area / weight!'
+      ? {
+          key: 'dirac',
+          text: 'Dirac impulses have infinite height — arrows mark area / weight!',
+        }
       : evaluated.discontinuityIndices.length > 0
-        ? 'line breaks at jump discontinuities — never draw fake slopes!'
-        : 'drag-box any region on the paper to zoom in on samples';
+        ? {
+            key: 'jump',
+            text: 'line breaks & Gibbs overshoot happen at jump discontinuities — never fake slopes!',
+          }
+        : evaluated.effectiveSampleRate !== undefined &&
+            evaluated.effectiveSampleRate < 35 &&
+            /(sin|cos|sinc)\(/i.test(evaluated.definition.expression)
+          ? {
+              key: 'nyquist',
+              text: 'low sample density — raise Points if fast ripples approach Nyquist!',
+            }
+          : null;
 
   return (
     <figure className="notebook-figure" aria-label={plotSummary}>
@@ -812,6 +966,16 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
               ref={containerRef}
               style={{ width: '100%', height: '100%', display: hasValidSamples ? 'block' : 'none' }}
             />
+            <svg ref={ghostSvgRef} className="plot-ghost-svg" aria-hidden="true">
+              <path
+                ref={ghostPathRef}
+                fill="none"
+                stroke="var(--pen-input)"
+                strokeWidth="2.1"
+                strokeDasharray="5 4"
+                strokeLinecap="round"
+              />
+            </svg>
             {!loadingPlot && (
               <>
                 <div ref={crosshairLineRef} className="plot-crosshair-line" aria-hidden="true" />
@@ -828,9 +992,11 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
         )}
       </div>
 
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <MarginNote text={marginNoteText} direction="up-left" />
-      </div>
+      {reactiveNote && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <MarginNote noteKey={reactiveNote.key} text={reactiveNote.text} direction="up-left" />
+        </div>
+      )}
 
       {showSampleTable && hasValidSamples && (
         <div style={{ overflowX: 'auto' }}>

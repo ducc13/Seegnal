@@ -955,12 +955,15 @@ a {
     animation: none;
   }
   .modules-popover,
-  .margin-note.is-reactive {
+  .margin-note.is-reactive,
+  .highlighter-touch.is-highlighted::after,
+  .scrub-number.is-highlighted::after {
     animation: none;
   }
   .btn,
   .preset-chip,
   .chip-pill,
+  .scrub-number,
   .syllabus-live,
   .syllabus-row {
     transition: none;
@@ -1139,4 +1142,120 @@ a {
   z-index: 8;
   transition: opacity 110ms ease;
   will-change: transform, opacity;
+}
+
+/* Ghost trace overlay */
+.plot-ghost-svg {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 4;
+  overflow: visible;
+  will-change: opacity;
+}
+
+/* Reactive MarginNote one-shot fade */
+@keyframes marginNoteIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.margin-note.is-reactive {
+  animation: marginNoteIn 280ms var(--ease-out) both;
+}
+
+/* Scrubbable numeric parameters + translucent yellow highlighter underline touch */
+@keyframes highlighterSwipe {
+  0% {
+    opacity: 0.95;
+    transform: scaleX(0);
+  }
+  28% {
+    opacity: 0.95;
+    transform: scaleX(1);
+  }
+  100% {
+    opacity: 0.25;
+    transform: scaleX(1);
+  }
+}
+
+.highlighter-touch,
+.scrub-number {
+  position: relative;
+  display: inline-block;
+}
+
+.highlighter-touch::after,
+.scrub-number::after {
+  content: '';
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  bottom: 0;
+  height: 0.42em;
+  border-radius: 3px;
+  background: var(--pen-highlight);
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+
+.highlighter-touch.is-highlighted::after,
+.scrub-number.is-highlighted::after {
+  opacity: 0.9;
+  transform: scaleX(1);
+  animation: highlighterSwipe 850ms var(--ease-out) forwards;
+}
+
+.scrub-number {
+  cursor: ew-resize;
+  user-select: none;
+  touch-action: none;
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--r-sm);
+  border-bottom: 1.5px dashed var(--pen-input);
+  color: var(--pen-input);
+  font-weight: 600;
+  font-size: 0.94rem;
+  line-height: 1.35;
+  transition: transform 100ms var(--ease-out), background-color 140ms ease, border-color 140ms ease;
+}
+
+.scrub-number.is-output-accent {
+  border-bottom-color: var(--pen-output);
+  color: var(--pen-output-text);
+}
+
+.scrub-number.is-output-accent:focus-visible {
+  outline-color: var(--pen-output);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .scrub-number:hover {
+    background: var(--pen-input-wash);
+  }
+  .scrub-number.is-output-accent:hover {
+    background: var(--pen-output-wash);
+  }
+}
+
+.scrub-number.is-dragging {
+  background: var(--pen-input-wash);
+  transform: scale(0.98);
+}
+
+.scrub-number.is-output-accent.is-dragging {
+  background: var(--pen-output-wash);
+}
+
+.modules-menu-trigger:active {
+  transform: scale(0.97);
 }

@@ -4,6 +4,7 @@ export type ArrowDirection = 'up-left' | 'up-right' | 'left' | 'down-left';
 
 interface MarginNoteProps {
   text: string;
+  noteKey?: string;
   direction?: ArrowDirection;
   className?: string;
 }
@@ -29,25 +30,29 @@ const ARROW_PATHS: Record<ArrowDirection, { d: string; tip: string }> = {
 
 /**
  * Short handwritten margin annotation with a hand-drawn SVG arrow
- * that draws itself once on first view (and stays static under reduced motion).
+ * that fades in and draws once per condition (and stays static under reduced motion).
  */
-export function MarginNote({ text, direction = 'up-left', className = '' }: MarginNoteProps) {
+export function MarginNote({ text, noteKey, direction = 'up-left', className = '' }: MarginNoteProps) {
   const ref = useRef<HTMLDivElement | null>(null);
-  const [drawn, setDrawn] = useState(false);
+  const seenKeysRef = useRef<Set<string>>(new Set());
+  const conditionKey = noteKey ?? text;
+  const [animatingKey, setAnimatingKey] = useState<string | null>(null);
 
   useEffect(() => {
     const el = ref.current;
-    if (!el || drawn) return;
+    if (!el || seenKeysRef.current.has(conditionKey)) return;
 
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     if (motionQuery.matches) {
+      seenKeysRef.current.add(conditionKey);
       return;
     }
 
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting) {
-          setDrawn(true);
+          seenKeysRef.current.add(conditionKey);
+          setAnimatingKey(conditionKey);
           observer.disconnect();
         }
       },
@@ -56,12 +61,17 @@ export function MarginNote({ text, direction = 'up-left', className = '' }: Marg
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, [drawn]);
+  }, [conditionKey]);
 
   const { d, tip } = ARROW_PATHS[direction];
+  const isAnimated = animatingKey === conditionKey;
 
   return (
-    <div ref={ref} className={`margin-note${drawn ? ' is-animated' : ''} ${className}`.trim()}>
+    <div
+      key={conditionKey}
+      ref={ref}
+      className={`margin-note${isAnimated ? ' is-animated is-reactive' : ''} ${className}`.trim()}
+    >
       <svg
         width="32"
         height="28"

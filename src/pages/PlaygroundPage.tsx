@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, Check, Copy, Plus, Send, Sliders, Trash2 } from 'lucide-react';
 import { MarginNote } from '../components/MarginNote';
 import { PresetSparkline } from '../components/PresetSparkline';
+import { ScrubNumber } from '../components/ScrubNumber';
 import { SignalPlot } from '../components/SignalPlot';
 import { TeachingPanel } from '../components/TeachingPanel';
 import { useSignalContext } from '../context/SignalContext';
@@ -35,6 +36,12 @@ export function PlaygroundPage() {
   const [newParamName, setNewParamName] = useState('');
   const [newParamMin, setNewParamMin] = useState('-5');
   const [newParamMax, setNewParamMax] = useState('5');
+  const [exprHighlight, setExprHighlight] = useState(false);
+
+  const flashExpressionHighlight = () => {
+    setExprHighlight(true);
+    window.setTimeout(() => setExprHighlight(false), 950);
+  };
 
   useEffect(() => {
     if (!location.search) return;
@@ -109,6 +116,7 @@ export function PlaygroundPage() {
       timeReverse: tfReverse,
     });
     updateSignal({ expression: next }, true);
+    flashExpressionHighlight();
     setTfAmp('1');
     setTfScale('1');
     setTfShift('0');
@@ -119,6 +127,7 @@ export function PlaygroundPage() {
     if (!combineExpr.trim()) return;
     const next = combineExpressions(activeSignal.expression, combineExpr, combineOp);
     updateSignal({ expression: next }, true);
+    flashExpressionHighlight();
   };
 
   const handleCopyShareLink = async () => {
@@ -163,7 +172,10 @@ export function PlaygroundPage() {
                 type="button"
                 className={`preset-chip${isSelected ? ' is-selected' : ''}`}
                 aria-pressed={isSelected}
-                onClick={() => setActiveSignal(structuredClone(preset))}
+                onClick={() => {
+                  setActiveSignal(structuredClone(preset));
+                  flashExpressionHighlight();
+                }}
               >
                 <PresetSparkline preset={preset} />
                 <span>{preset.name}</span>
@@ -227,7 +239,11 @@ export function PlaygroundPage() {
 
               <div>
                 <div className="ui-sans" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '0.35rem' }}>
-                  <label htmlFor="signal-expr-input" style={{ fontSize: '0.9rem', color: 'var(--ink-secondary)', fontWeight: 500 }}>
+                  <label
+                    htmlFor="signal-expr-input"
+                    className={`highlighter-touch${exprHighlight ? ' is-highlighted' : ''}`}
+                    style={{ fontSize: '0.9rem', color: 'var(--ink-secondary)', fontWeight: 600 }}
+                  >
                     {activeSignal.domain === 'ct' ? 'x(t) =' : 'x[n] ='}
                   </label>
                   <span className="mono tabular" style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
@@ -411,9 +427,14 @@ export function PlaygroundPage() {
                       {p.label && p.label !== p.name ? ` — ${p.label}` : ''}
                     </label>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
-                      <span className="mono tabular" style={{ color: 'var(--pen-input)', fontWeight: 600 }}>
-                        {p.value}
-                      </span>
+                      <ScrubNumber
+                        value={p.value}
+                        min={p.min}
+                        max={p.max}
+                        step={p.step}
+                        label={p.label || p.name}
+                        onChange={(nextVal) => handleParamValueChange(p.name, nextVal)}
+                      />
                       <button
                         type="button"
                         className="btn btn-sm"

@@ -3,6 +3,7 @@ import { ArrowLeftRight, Maximize2, Pause, Play, RotateCcw, Send, SkipBack, Skip
 import { useNavigate } from 'react-router-dom';
 import { ConvolutionPlots } from '../components/ConvolutionPlots';
 import { MarginNote } from '../components/MarginNote';
+import { ScrubNumber } from '../components/ScrubNumber';
 import { TeachingPanel } from '../components/TeachingPanel';
 import { useSignalContext } from '../context/SignalContext';
 import { MAX_EXPR_LENGTH } from '../core/math/conventions';
@@ -452,9 +453,20 @@ export function ConvolutionPage() {
                 <h2 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 600 }}>
                   Slide Shift ({config.domain === 'ct' ? 't' : 'n'})
                 </h2>
-                <span className="mono tabular" style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--pen-output-text)' }}>
-                  {config.domain === 'ct' ? `t = ${cursor.toFixed(2)}` : `n = ${Math.round(cursor)}`}
-                </span>
+                <ScrubNumber
+                  value={Math.min(maxCursor, Math.max(minCursor, cursor))}
+                  min={minCursor}
+                  max={maxCursor}
+                  step={stepCursor}
+                  decimals={config.domain === 'ct' ? 2 : 0}
+                  prefix={config.domain === 'ct' ? 't = ' : 'n = '}
+                  label={config.domain === 'ct' ? 'shift t' : 'shift n'}
+                  accent="output"
+                  onChange={(nextVal) => {
+                    setIsPlaying(false);
+                    setCursor(nextVal);
+                  }}
+                />
               </div>
 
               <input
