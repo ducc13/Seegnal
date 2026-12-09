@@ -1,3 +1,5 @@
+import { MAX_EXPR_LENGTH } from '../math/conventions';
+import type { ConvolutionConfig } from './convolution';
 import type { SignalDefinition, SignalParameter } from './types';
 
 interface EncodedSignalPayload {
@@ -9,6 +11,21 @@ interface EncodedSignalPayload {
   n0?: number;
   n1?: number;
   p?: Array<{ n: string; v: number; mn: number; mx: number; st: number; l?: string }>;
+}
+
+interface EncodedConvolutionPayload {
+  d: 'ct' | 'dt';
+  x: string;
+  h: string;
+  t0?: number;
+  t1?: number;
+  u0?: number;
+  u1?: number;
+  n0?: number;
+  n1?: number;
+  k0?: number;
+  k1?: number;
+  cur?: number;
 }
 
 function toBase64Url(str: string): string {
@@ -85,6 +102,67 @@ export function decodeSignalFromQuery(search: string): Partial<SignalDefinition>
       ...(typeof raw.n0 === 'number' ? { nMin: raw.n0 } : {}),
       ...(typeof raw.n1 === 'number' ? { nMax: raw.n1 } : {}),
       params: decodedParams,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function encodeConvolutionToQuery(cfg: ConvolutionConfig, cursor?: number): string {
+  const payload: EncodedConvolutionPayload = {
+    d: cfg.domain,
+    x: cfg.xExpression,
+    h: cfg.hExpression,
+    t0: cfg.tMin,
+    t1: cfg.tMax,
+    u0: cfg.tauMin,
+    u1: cfg.tauMax,
+    n0: cfg.nMin,
+    n1: cfg.nMax,
+    k0: cfg.kMin,
+    k1: cfg.kMax,
+    ...(typeof cursor === 'number' && Number.isFinite(cursor) ? { cur: Number(cursor.toFixed(4)) } : {}),
+  };
+  return `c=${toBase64Url(JSON.stringify(payload))}`;
+}
+
+export function decodeConvolutionFromQuery(
+  search: string
+): { config: Partial<ConvolutionConfig>; cursor?: number } | null {
+  try {
+    const query = search.startsWith('?') ? search.slice(1) : search;
+    const params = new URLSearchParams(query);
+    const encoded = params.get('c');
+    if (!encoded) return null;
+
+    const raw = JSON.parse(fromBase64Url(encoded)) as EncodedConvolutionPayload;
+    if (
+      !raw ||
+      (raw.d !== 'ct' && raw.d !== 'dt') ||
+      typeof raw.x !== 'string' ||
+      typeof raw.h !== 'string' ||
+      raw.x.length > MAX_EXPR_LENGTH ||
+      raw.h.length > MAX_EXPR_LENGTH
+    ) {
+      return null;
+    }
+
+    const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+    return {
+      config: {
+        domain: raw.d,
+        xExpression: raw.x,
+        hExpression: raw.h,
+        ...(fin(raw.t0) ? { tMin: raw.t0 } : {}),
+        ...(fin(raw.t1) ? { tMax: raw.t1 } : {}),
+        ...(fin(raw.u0) ? { tauMin: raw.u0 } : {}),
+        ...(fin(raw.u1) ? { tauMax: raw.u1 } : {}),
+        ...(fin(raw.n0) ? { nMin: raw.n0 } : {}),
+        ...(fin(raw.n1) ? { nMax: raw.n1 } : {}),
+        ...(fin(raw.k0) ? { kMin: raw.k0 } : {}),
+        ...(fin(raw.k1) ? { kMax: raw.k1 } : {}),
+      },
+      ...(fin(raw.cur) ? { cursor: raw.cur } : {}),
     };
   } catch {
     return null;

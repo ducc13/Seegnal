@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, Check, Copy, Plus, Send, Sliders, Trash2 } from 'lucide-react';
 import { MarginNote } from '../components/MarginNote';
+import { PresetBar } from '../components/PresetBar';
 import { PresetSparkline } from '../components/PresetSparkline';
 import { ScrubNumber } from '../components/ScrubNumber';
 import { SignalPlot } from '../components/SignalPlot';
@@ -159,36 +160,34 @@ export function PlaygroundPage() {
       </div>
 
       {/* Top Toolbar: Live Sparkline Presets + Share */}
-      <div className="preset-bar">
-        <div className="preset-scroll-row" role="group" aria-label="Signal presets">
-          <span className="ui-sans" style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--ink-muted)', flexShrink: 0, marginRight: '0.15rem' }}>
-            Presets
-          </span>
-          {SIGNAL_PRESETS.map((preset) => {
-            const isSelected = activeSignal.id === preset.id;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                className={`preset-chip${isSelected ? ' is-selected' : ''}`}
-                aria-pressed={isSelected}
-                onClick={() => {
-                  setActiveSignal(structuredClone(preset));
-                  flashExpressionHighlight();
-                }}
-              >
-                <PresetSparkline preset={preset} />
-                <span>{preset.name}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <button type="button" className="btn btn-sm" onClick={handleCopyShareLink} style={{ flexShrink: 0 }}>
-          {copiedLink ? <Check size={14} style={{ color: 'var(--success-text)' }} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-          {copiedLink ? 'Copied link!' : 'Share link'}
-        </button>
-      </div>
+      <PresetBar
+        ariaLabel="Signal presets"
+        actions={
+          <button type="button" className="btn btn-sm" onClick={handleCopyShareLink}>
+            {copiedLink ? <Check size={14} style={{ color: 'var(--success-text)' }} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+            {copiedLink ? 'Copied link!' : 'Share link'}
+          </button>
+        }
+      >
+        {SIGNAL_PRESETS.map((preset) => {
+          const isSelected = activeSignal.id === preset.id;
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              className={`preset-chip${isSelected ? ' is-selected' : ''}`}
+              aria-pressed={isSelected}
+              onClick={() => {
+                setActiveSignal(structuredClone(preset));
+                flashExpressionHighlight();
+              }}
+            >
+              <PresetSparkline preset={preset} />
+              <span>{preset.name}</span>
+            </button>
+          );
+        })}
+      </PresetBar>
 
       <div className="playground-grid">
         {/* Controls Column */}
@@ -454,7 +453,6 @@ export function PlaygroundPage() {
                     step={p.step}
                     value={p.value}
                     onChange={(e) => handleParamValueChange(p.name, Number(e.target.value))}
-                    style={{ width: '100%', accentColor: 'var(--pen-input)', minHeight: '26px', cursor: 'pointer' }}
                   />
                 </div>
               ))}

@@ -813,10 +813,19 @@ a {
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  padding: 0.55rem 0.75rem;
+  padding: 0.5rem 0.75rem;
   background: var(--paper-inset);
   border: 1px solid var(--border-hairline);
   border-radius: var(--r-lg);
+}
+
+.preset-scroll-shell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 0%;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .preset-scroll-row {
@@ -827,23 +836,72 @@ a {
   min-width: 0;
   max-width: 100%;
   overflow-x: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--scrollbar-thumb) transparent;
-  padding: 2px 2px 6px;
+  scrollbar-width: none;
+  padding: 2px 4px;
   -webkit-overflow-scrolling: touch;
 }
 
 .preset-scroll-row::-webkit-scrollbar {
-  height: 4px;
+  display: none;
 }
 
-.preset-scroll-row::-webkit-scrollbar-track {
-  background: transparent;
+.preset-scroll-shell.can-left:not(.can-right) .preset-scroll-row {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, black 28px);
+  mask-image: linear-gradient(to right, transparent 0, black 28px);
 }
 
-.preset-scroll-row::-webkit-scrollbar-thumb {
-  background: var(--scrollbar-thumb);
-  border-radius: 999px;
+.preset-scroll-shell.can-right:not(.can-left) .preset-scroll-row {
+  -webkit-mask-image: linear-gradient(to right, black calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(to right, black calc(100% - 28px), transparent 100%);
+}
+
+.preset-scroll-shell.can-left.can-right .preset-scroll-row {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, black 28px, black calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, black 28px, black calc(100% - 28px), transparent 100%);
+}
+
+.preset-chevron {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--paper-card);
+  color: var(--ink-secondary);
+  box-shadow: var(--shadow-panel);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 100ms var(--ease-out), border-color 140ms ease, color 140ms ease;
+}
+
+.preset-chevron-left {
+  margin-right: 4px;
+}
+
+.preset-chevron-right {
+  margin-left: 4px;
+}
+
+.preset-chevron:active {
+  transform: scale(0.94);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .preset-chevron:hover {
+    border-color: var(--pen-input);
+    color: var(--pen-input);
+  }
+}
+
+.preset-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
 }
 
 .preset-chip {
@@ -929,7 +987,7 @@ a {
     flex-wrap: wrap;
     gap: 0.55rem;
   }
-  .preset-scroll-row {
+  .preset-scroll-shell {
     flex: 1 1 100%;
     width: 100%;
   }
@@ -1169,6 +1227,10 @@ a {
   will-change: transform, opacity;
 }
 
+.plot-crosshair-dot.is-output {
+  border-color: var(--pen-output);
+}
+
 .plot-crosshair-pill {
   position: absolute;
   left: 0;
@@ -1303,4 +1365,144 @@ a {
 
 .modules-menu-trigger:active {
   transform: scale(0.97);
+}
+
+/* Custom notebook range sliders (accessible native input[type="range"]) */
+input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  background: transparent;
+  min-height: 30px;
+  cursor: pointer;
+}
+
+input[type='range']::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--paper-card);
+  border: 1px solid var(--border-strong);
+}
+
+.notebook-figure input[type='range']::-webkit-slider-runnable-track,
+.paper-inset-range::-webkit-slider-runnable-track {
+  background: var(--paper);
+}
+
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border-radius: 50%;
+  background: var(--paper-card);
+  border: 2.5px solid var(--pen-input);
+  box-shadow: var(--shadow-panel);
+  transition: transform 100ms var(--ease-out), background-color 120ms ease;
+}
+
+input[type='range']:active::-webkit-slider-thumb {
+  transform: scale(1.1);
+  background: var(--pen-input);
+}
+
+input[type='range'].range-output::-webkit-slider-thumb {
+  border-color: var(--pen-output);
+}
+
+input[type='range'].range-output:active::-webkit-slider-thumb {
+  background: var(--pen-output);
+}
+
+input[type='range'].range-output:focus-visible {
+  outline-color: var(--pen-output);
+}
+
+input[type='range']::-moz-range-track {
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--paper-card);
+  border: 1px solid var(--border-strong);
+}
+
+input[type='range']::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--paper-card);
+  border: 2.5px solid var(--pen-input);
+  box-shadow: var(--shadow-panel);
+}
+
+input[type='range'].range-output::-moz-range-thumb {
+  border-color: var(--pen-output);
+}
+
+@media (max-width: 600px), (pointer: coarse) {
+  input[type='range'] {
+    min-height: 44px;
+  }
+  input[type='range']::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+    margin-top: -9px;
+  }
+  input[type='range']::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+  }
+  .preset-chevron {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+/* Signal properties readout strip */
+.signal-props-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.65rem;
+  padding: 0.45rem 0.7rem;
+  border-radius: var(--r-sm);
+  background: var(--paper-inset);
+  border: 1px solid var(--border-hairline);
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+}
+
+.signal-prop-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  white-space: nowrap;
+}
+
+.signal-prop-label {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.signal-prop-val {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.signal-prop-badge {
+  padding: 0.08rem 0.5rem;
+  border-radius: var(--r-pill);
+  background: var(--paper-card);
+  border: 1px solid var(--border-hairline);
+  font-weight: 600;
+  color: var(--pen-input);
+}
+
+.signal-prop-note {
+  margin-left: auto;
+  color: var(--ink-muted);
+  font-size: 0.78rem;
 }

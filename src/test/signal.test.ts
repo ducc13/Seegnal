@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_SAMPLES } from '../core/math/conventions';
 import { evaluateSignal, splitAtDiscontinuities } from '../core/signal/evaluate';
+import { computeSignalProperties } from '../core/signal/properties';
 import { combineExpressions, transformExpression } from '../core/signal/operations';
 import { createDefaultSignal } from '../core/signal/presets';
 import type { SignalDefinition } from '../core/signal/types';
@@ -137,5 +138,39 @@ describe('Signal operations and URL codec', () => {
     expect(decoded!.tMin).toBe(original.tMin);
     expect(decoded!.tMax).toBe(original.tMax);
     expect(decoded!.params).toEqual(original.params);
+  });
+
+  it('computes analytic energy, power, symmetry, and causality over the visible window', () => {
+    // Unit rect(t) on [-2, 2]: exact energy = 1, power = 0.25, even symmetry
+    const rectSig = evaluateSignal(
+      makeSig({ domain: 'ct', expression: 'rect(t)', tMin: -2, tMax: 2, numSamples: 2001 })
+    );
+    const rectProps = computeSignalProperties(rectSig)!;
+    expect(rectProps.energy).toBeCloseTo(1, 2);
+    expect(rectProps.power).toBeCloseTo(0.25, 2);
+    expect(rectProps.symmetry).toBe('even');
+    expect(rectProps.isCausal).toBe(false);
+
+    // Pure sine over [-1, 1]: odd symmetry
+    const sineSig = evaluateSignal(
+      makeSig({ domain: 'ct', expression: 'sin(2*pi*t)', tMin: -1, tMax: 1, numSamples: 401 })
+    );
+    expect(computeSignalProperties(sineSig)!.symmetry).toBe('odd');
+
+    // Discrete geometric decay (0.5^n)*u(n) on [-3, 30]: causal, energy sum -> 4/3
+    const dtGeom = evaluateSignal(
+      makeSig({ domain: 'dt', expression: '(0.5^n)*u(n)', nMin: -3, nMax: 30 })
+    );
+    const dtProps = computeSignalProperties(dtGeom)!;
+    expect(dtProps.isCausal).toBe(true);
+    expect(dtProps.energy).toBeCloseTo(4 / 3, 6);
+
+    // Dirac signal flags idealized infinite impulse energy while keeping finite regular energy
+    const diracSig = evaluateSignal(
+      makeSig({ domain: 'ct', expression: 'delta(t)', tMin: -1, tMax: 1, numSamples: 101 })
+    );
+    const diracProps = computeSignalProperties(diracSig)!;
+    expect(diracProps.hasImpulseEnergy).toBe(true);
+    expect(diracProps.symmetry).toBe('even');
   });
 });

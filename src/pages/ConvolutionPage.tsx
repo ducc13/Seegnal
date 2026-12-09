@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeftRight, Maximize2, Pause, Play, RotateCcw, Send, SkipBack, SkipForward } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { ArrowLeftRight, Check, Copy, Maximize2, Pause, Play, RotateCcw, Send, SkipBack, SkipForward } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { ConvolutionPlots } from '../components/ConvolutionPlots';
 import { MarginNote } from '../components/MarginNote';
+import { PresetBar } from '../components/PresetBar';
 import { ScrubNumber } from '../components/ScrubNumber';
 import { TeachingPanel } from '../components/TeachingPanel';
 import { useSignalContext } from '../context/SignalContext';
@@ -16,6 +17,7 @@ import {
   type ConvolutionConfig,
 } from '../core/signal/convolution';
 import type { SignalMetadata, SignalParameter } from '../core/signal/types';
+import { decodeConvolutionFromQuery, encodeConvolutionToQuery } from '../core/signal/urlCodec';
 
 function bakeSignalParams(expr: string, params: SignalParameter[]): string {
   let out = expr;
@@ -41,6 +43,7 @@ const DT_CHIPS = ['u(n)-u(n-3)', '(0.8^n)*u(n)', 'delta(n)', 'delta(n-2)'];
 
 export function ConvolutionPage() {
   const { activeSignal, setActiveSignal, handoffTarget, clearHandoff } = useSignalContext();
+  const location = useLocation();
   const navigate = useNavigate();
 
   const [config, setConfig] = useState<ConvolutionConfig>(() => createDefaultConvolutionConfig());
@@ -48,6 +51,27 @@ export function ConvolutionPage() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [manualWindows, setManualWindows] = useState(false);
   const [handoffNotice, setHandoffNotice] = useState<string | null>(null);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  // Hydrate shared convolution links (?c=...) unless an incoming Playground handoff overrides it
+  useEffect(() => {
+    if (!location.search || handoffTarget === 'Convolution') return;
+    const decoded = decodeConvolutionFromQuery(location.search);
+    if (!decoded) return;
+    setIsPlaying(false);
+    setManualWindows(true);
+    setConfig((prev) => ({
+      ...prev,
+      ...decoded.config,
+      id: 'shared-conv',
+      name: 'Shared Convolution',
+      metadata: undefined,
+    }));
+    if (typeof decoded.cursor === 'number') {
+      setCursor(decoded.cursor);
+    }
+    setHandoffNotice('Loaded shared convolution setup from URL.');
+  }, [location.search, handoffTarget]);
 
   // Respect prefers-reduced-motion for playback controls
   const prefersReducedMotion =
@@ -184,6 +208,18 @@ export function ConvolutionPage() {
     setHandoffNotice(null);
   };
 
+  const handleCopyShareLink = async () => {
+    const query = encodeConvolutionToQuery(config, cursor);
+    const url = `${window.location.origin}${window.location.pathname}#/lab/convolution?${query}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      window.location.hash = `#/lab/convolution?${query}`;
+    }
+  };
+
   const handleSendToPlayground = () => {
     setActiveSignal({
       ...activeSignal,
@@ -248,32 +284,40 @@ export function ConvolutionPage() {
       )}
 
       {/* Top Preset Bar */}
-      <div className="preset-bar">
-        <div className="preset-scroll-row" role="group" aria-label="Convolution presets">
-          <span className="ui-sans" style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--ink-muted)', flexShrink: 0, marginRight: '0.15rem' }}>
-            Presets
-          </span>
-          {CONVOLUTION_PRESETS.map((preset) => {
-            const isSelected = config.id === preset.id;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                className={`preset-chip${isSelected ? ' is-selected' : ''}`}
-                aria-pressed={isSelected}
-                onClick={() => handleSelectPreset(preset)}
-              >
-                {preset.name}
-              </button>
-            );
-          })}
-        </div>
-
-        <button type="button" className="btn btn-sm" onClick={handleSendToPlayground} style={{ flexShrink: 0 }}>
-          <Send size={14} aria-hidden="true" />
-          Edit x in Playground
-        </button>
-      </div>
+      <PresetBar
+        ariaLabel="Convolution presets"
+        actions={
+          <>
+            <button type="button" className="btn btn-sm" onClick={handleCopyShareLink}>
+              {copiedLink ? (
+                <Check size={14} style={{ color: 'var(--success-text)' }} aria-hidden="true" />
+              ) : (
+                <Copy size={14} aria-hidden="true" />
+              )}
+              {copiedLink ? 'Copied link!' : 'Share link'}
+            </button>
+            <button type="button" className="btn btn-sm" onClick={handleSendToPlayground}>
+              <Send size={14} aria-hidden="true" />
+              Edit x in Playground
+            </button>
+          </>
+        }
+      >
+        {CONVOLUTION_PRESETS.map((preset) => {
+          const isSelected = config.id === preset.id;
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              className={`preset-chip${isSelected ? ' is-selected' : ''}`}
+              aria-pressed={isSelected}
+              onClick={() => handleSelectPreset(preset)}
+            >
+              {preset.name}
+            </button>
+          );
+        })}
+      </PresetBar>
 
       <div className="playground-grid">
         {/* Unified Left Controls Bench */}
@@ -471,6 +515,7 @@ export function ConvolutionPage() {
 
               <input
                 type="range"
+                className="range-output"
                 aria-label={config.domain === 'ct' ? 'Convolution shift t' : 'Convolution shift n'}
                 min={minCursor}
                 max={maxCursor}
@@ -480,7 +525,6 @@ export function ConvolutionPage() {
                   setIsPlaying(false);
                   setCursor(Number(e.target.value));
                 }}
-                style={{ width: '100%', accentColor: 'var(--pen-output)', minHeight: '28px', cursor: 'pointer' }}
               />
 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>

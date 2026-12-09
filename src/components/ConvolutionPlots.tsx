@@ -1,21 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Lock, Maximize2, Table, Unlock } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import type { ConvolutionFrame, ConvolutionResult } from '../core/signal/convolution';
 import { splitAtDiscontinuities } from '../core/signal/evaluate';
 import { MarginNote } from './MarginNote';
+import {
+  buildGhostPathFromSeries,
+  formatCrosshairVal,
+  readCssToken,
+  type PlotlyPlotDiv,
+} from './plotHelpers';
+import { usePlotCrosshair } from './usePlotCrosshair';
 
 type PlotlyInstance = (typeof import('plotly.js-dist-min'))['default'];
 
 interface ConvolutionPlotsProps {
   result: ConvolutionResult;
   frame: ConvolutionFrame;
-}
-
-function readCssToken(name: string, fallback: string): string {
-  if (typeof window === 'undefined') return fallback;
-  const val = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  return val || fallback;
 }
 
 function computeStableBounds(values: number[], extra: number[] = []): [number, number] {
@@ -55,8 +56,18 @@ function computeStableBounds(values: number[], extra: number[] = []): [number, n
 }
 
 export function ConvolutionPlots({ result, frame }: ConvolutionPlotsProps) {
-  const fig1Ref = useRef<HTMLDivElement | null>(null);
-  const fig2Ref = useRef<HTMLDivElement | null>(null);
+  const ghostSvgRef = useRef<SVGSVGElement | null>(null);
+  const ghostPathRef = useRef<SVGPathElement | null>(null);
+  const ghostAnimRef = useRef<Animation | null>(null);
+  const prevOutSnapRef = useRef<{
+    structureKey: string;
+    domain: 'ct' | 'dt';
+    outAxis: number[];
+    yRe: number[];
+    yDiscontinuityIndices: number[];
+    xRange: [number, number];
+    yRange: [number, number];
+  } | null>(null);
   const plotlyRef = useRef<PlotlyInstance | null>(null);
   const [loadingPlot, setLoadingPlot] = useState(true);
   const [lockAxes, setLockAxes] = useState(true);
@@ -124,6 +135,69 @@ export function ConvolutionPlots({ result, frame }: ConvolutionPlotsProps) {
     };
   }
 
+  const tauRange = useMemo<[number, number]>(
+    () =>
+      config.domain === 'ct'
+        ? [config.tauMin, config.tauMax]
+        : [config.kMin - 0.5, config.kMax + 0.5],
+    [config.domain, config.tauMin, config.tauMax, config.kMin, config.kMax]
+  );
+
+  const outRange = useMemo<[number, number]>(
+    () =>
+      config.domain === 'ct'
+        ? [config.tMin, config.tMax]
+        : [config.nMin - 0.5, config.nMax + 0.5],
+    [config.domain, config.tMin, config.tMax, config.nMin, config.nMax]
+  );
+
+  const formatFig1Readout = useCallback(
+    (idx: number) => {
+      const axisName = config.domain === 'ct' ? 'τ' : 'k';
+      const xv = result.tauValues[idx];
+      const axisStr = config.domain === 'ct' ? xv.toFixed(2) : String(Math.round(xv));
+      const xVal = formatCrosshairVal(result.xRe[idx]);
+      const hVal = formatCrosshairVal(frame.hShiftedRe[idx]);
+      const prodVal = formatCrosshairVal(frame.prodRe[idx]);
+      return `${axisName} = ${axisStr}  |  x = ${xVal} · h = ${hVal} · x·h = ${prodVal}`;
+    },
+    [config.domain, result.tauValues, result.xRe, frame.hShiftedRe, frame.prodRe]
+  );
+
+  const formatFig2Readout = useCallback(
+    (idx: number) => {
+      const tVal = result.outAxis[idx];
+      if (config.domain === 'ct') {
+        return `t = ${tVal.toFixed(2)}  |  y(t) = ${formatCrosshairVal(result.yRe[idx])}`;
+      }
+      return `n = ${Math.round(tVal)}  |  y[n] = ${formatCrosshairVal(result.yRe[idx])}`;
+    },
+    [config.domain, result.outAxis, result.yRe]
+  );
+
+  const fig1Crosshair = usePlotCrosshair({
+    xValues: result.tauValues,
+    primaryYValues: frame.prodRe,
+    fallbackXRange: tauRange,
+    fallbackYRange: lockAxes ? lockedRef.current.overlapY : undefined,
+    hasValidSamples,
+    loadingPlot,
+    formatReadout: formatFig1Readout,
+  });
+
+  const fig2Crosshair = usePlotCrosshair({
+    xValues: result.outAxis,
+    primaryYValues: result.yRe,
+    fallbackXRange: outRange,
+    fallbackYRange: lockAxes ? lockedRef.current.outY : undefined,
+    hasValidSamples,
+    loadingPlot,
+    formatReadout: formatFig2Readout,
+  });
+
+  const fig1Ref = fig1Crosshair.plotRef;
+  const fig2Ref = fig2Crosshair.plotRef;
+
   useEffect(() => {
     if (!hasValidSamples) {
       setLoadingPlot(false);
@@ -144,23 +218,64 @@ export function ConvolutionPlots({ result, frame }: ConvolutionPlotsProps) {
       setLoadingPlot(false);
 
       const Plotly = plotlyRef.current;
-      const gridColor = readCssToken('--plot-grid', '#c8d5d1');
+      const prefersReducedMotion =
+        typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const prevSnap = prevOutSnapRef.current;
+      const stage2El = fig2Crosshair.stageRef.current;
+      const gd2Before = fig2Ref.current as PlotlyPlotDiv;
+
+      // Capture fading ghost trace on Fig. 2 when x or h expression/domain changes
+      if (
+        !prefersReducedMotion &&
+        stage2El &&
+        prevSnap &&
+        prevSnap.structureKey !== structureKey &&
+        ghostSvgRef.current &&
+        ghostPathRef.current
+      ) {
+        const dragLayerBefore = gd2Before.querySelector('.nsewdrag') as HTMLElement | null;
+        if (dragLayerBefore) {
+          const stageRect = stage2El.getBoundingClientRect();
+          const dragRect = dragLayerBefore.getBoundingClientRect();
+          if (dragRect.width > 10 && dragRect.height > 10) {
+            const pathD = buildGhostPathFromSeries({
+              domain: prevSnap.domain,
+              xValues: prevSnap.outAxis,
+              yValues: prevSnap.yRe,
+              discontinuityIndices: prevSnap.yDiscontinuityIndices,
+              xRange: prevSnap.xRange,
+              yRange: prevSnap.yRange,
+              width: dragRect.width,
+              height: dragRect.height,
+            });
+            if (pathD) {
+              const svg = ghostSvgRef.current;
+              svg.style.left = `${dragRect.left - stageRect.left}px`;
+              svg.style.top = `${dragRect.top - stageRect.top}px`;
+              svg.style.width = `${dragRect.width}px`;
+              svg.style.height = `${dragRect.height}px`;
+              svg.setAttribute('viewBox', `0 0 ${dragRect.width.toFixed(1)} ${dragRect.height.toFixed(1)}`);
+              ghostPathRef.current.setAttribute('d', pathD);
+              ghostAnimRef.current?.cancel();
+              ghostAnimRef.current = svg.animate([{ opacity: 0.42 }, { opacity: 0 }], {
+                duration: 600,
+                easing: 'cubic-bezier(0.23, 1, 0.32, 1)',
+                fill: 'forwards',
+              });
+            }
+          }
+        }
+      }
+
+      const gridColor = readCssToken('--plot-grid', '#c4d0cd');
       const inkColor = readCssToken('--ink', '#1f2430');
       const inputPen = readCssToken('--pen-input', '#1d4e89');
-      const outputPen = readCssToken('--pen-output', '#c8452b');
+      const outputPen = readCssToken('--pen-output', '#d94126');
       const highlightFill =
         theme === 'light' ? 'rgba(242, 212, 92, 0.42)' : 'rgba(242, 212, 92, 0.28)';
-      const highlightBorder = readCssToken('--pen-highlight-border', '#c5a427');
+      const highlightBorder = readCssToken('--pen-highlight-border', '#bfa024');
 
       const uiRev = `${structureKey}|${fitRevision}|${lockAxes ? 'locked' : 'auto'}`;
-      const tauRange: [number, number] =
-        config.domain === 'ct'
-          ? [config.tauMin, config.tauMax]
-          : [config.kMin - 0.5, config.kMax + 0.5];
-      const outRange: [number, number] =
-        config.domain === 'ct'
-          ? [config.tMin, config.tMax]
-          : [config.nMin - 0.5, config.nMax + 0.5];
 
       // ---- Fig 1: Flip, Shift, Multiply ----
       const fig1Traces: Record<string, unknown>[] = [];
@@ -343,7 +458,7 @@ export function ConvolutionPlots({ result, frame }: ConvolutionPlotsProps) {
         },
         shapes: fig1Shapes,
         annotations: fig1Annotations,
-        hovermode: 'closest',
+        hovermode: false,
       };
 
       // ---- Fig 2: Output Convolution Signal y(t) / y[n] ----
@@ -489,7 +604,7 @@ export function ConvolutionPlots({ result, frame }: ConvolutionPlotsProps) {
         },
         shapes: fig2Shapes,
         annotations: fig2Annotations,
-        hovermode: 'closest',
+        hovermode: false,
       };
 
       const plotCfg = {
@@ -502,13 +617,31 @@ export function ConvolutionPlots({ result, frame }: ConvolutionPlotsProps) {
         Plotly.react(fig1Ref.current, fig1Traces as never[], fig1Layout as never, plotCfg as never),
         Plotly.react(fig2Ref.current, fig2Traces as never[], fig2Layout as never, plotCfg as never),
       ]);
+      if (cancelled || !fig2Ref.current) return;
+
+      const gd2After = fig2Ref.current as PlotlyPlotDiv;
+      const renderedOutX: [number, number] = gd2After._fullLayout?.xaxis?.range
+        ? [gd2After._fullLayout.xaxis.range[0], gd2After._fullLayout.xaxis.range[1]]
+        : outRange;
+      const renderedOutY: [number, number] = gd2After._fullLayout?.yaxis?.range
+        ? [gd2After._fullLayout.yaxis.range[0], gd2After._fullLayout.yaxis.range[1]]
+        : lockedRef.current.outY;
+      prevOutSnapRef.current = {
+        structureKey,
+        domain: config.domain,
+        outAxis: result.outAxis,
+        yRe: result.yRe,
+        yDiscontinuityIndices: result.yDiscontinuityIndices,
+        xRange: renderedOutX,
+        yRange: renderedOutY,
+      };
     };
 
     renderBoth();
     return () => {
       cancelled = true;
     };
-  }, [hasValidSamples, result, frame, theme, lockAxes, fitRevision, structureKey, config]);
+  }, [hasValidSamples, result, frame, theme, lockAxes, fitRevision, structureKey, config, tauRange, outRange, fig1Ref, fig2Ref, fig2Crosshair.stageRef]);
 
   const cursorLabel =
     config.domain === 'ct'
@@ -592,7 +725,18 @@ export function ConvolutionPlots({ result, frame }: ConvolutionPlotsProps) {
           </div>
         </div>
 
-        <div style={{ position: 'relative', width: '100%', height: 'clamp(250px, 36vh, 330px)' }}>
+        <div
+          ref={fig1Crosshair.stageRef}
+          className="plot-stage"
+          tabIndex={hasValidSamples ? 0 : undefined}
+          aria-label={
+            hasValidSamples
+              ? 'Interactive overlap plot. Hover, touch, or use Left and Right arrow keys to inspect x, shifted h, and their product.'
+              : undefined
+          }
+          {...fig1Crosshair.stageHandlers}
+          style={{ position: 'relative', width: '100%', height: 'clamp(250px, 36vh, 330px)' }}
+        >
           {!hasValidSamples ? (
             <div
               style={{
@@ -631,6 +775,18 @@ export function ConvolutionPlots({ result, frame }: ConvolutionPlotsProps) {
                 </div>
               )}
               <div ref={fig1Ref} style={{ width: '100%', height: '100%' }} />
+              {!loadingPlot && (
+                <>
+                  <div ref={fig1Crosshair.lineRef} className="plot-crosshair-line" aria-hidden="true" />
+                  <div ref={fig1Crosshair.dotRef} className="plot-crosshair-dot" aria-hidden="true" />
+                  <div
+                    ref={fig1Crosshair.pillRef}
+                    className="plot-crosshair-pill mono tabular"
+                    role="status"
+                    aria-live="polite"
+                  />
+                </>
+              )}
             </>
           )}
         </div>
@@ -685,8 +841,45 @@ export function ConvolutionPlots({ result, frame }: ConvolutionPlotsProps) {
           </button>
         </div>
 
-        <div style={{ position: 'relative', width: '100%', height: 'clamp(240px, 34vh, 310px)' }}>
-          {hasValidSamples && <div ref={fig2Ref} style={{ width: '100%', height: '100%' }} />}
+        <div
+          ref={fig2Crosshair.stageRef}
+          className="plot-stage"
+          tabIndex={hasValidSamples ? 0 : undefined}
+          aria-label={
+            hasValidSamples
+              ? 'Interactive output convolution plot. Hover, touch, or use Left and Right arrow keys to inspect y.'
+              : undefined
+          }
+          {...fig2Crosshair.stageHandlers}
+          style={{ position: 'relative', width: '100%', height: 'clamp(240px, 34vh, 310px)' }}
+        >
+          {hasValidSamples && (
+            <>
+              <div ref={fig2Ref} style={{ width: '100%', height: '100%' }} />
+              <svg ref={ghostSvgRef} className="plot-ghost-svg" aria-hidden="true">
+                <path
+                  ref={ghostPathRef}
+                  fill="none"
+                  stroke="var(--pen-output)"
+                  strokeWidth="2.1"
+                  strokeDasharray="5 4"
+                  strokeLinecap="round"
+                />
+              </svg>
+              {!loadingPlot && (
+                <>
+                  <div ref={fig2Crosshair.lineRef} className="plot-crosshair-line" aria-hidden="true" />
+                  <div ref={fig2Crosshair.dotRef} className="plot-crosshair-dot is-output" aria-hidden="true" />
+                  <div
+                    ref={fig2Crosshair.pillRef}
+                    className="plot-crosshair-pill mono tabular"
+                    role="status"
+                    aria-live="polite"
+                  />
+                </>
+              )}
+            </>
+          )}
         </div>
 
         {showTable && hasValidSamples && (

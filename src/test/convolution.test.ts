@@ -6,6 +6,7 @@ import {
   suggestConvolutionWindows,
   type ConvolutionConfig,
 } from '../core/signal/convolution';
+import { decodeConvolutionFromQuery, encodeConvolutionToQuery } from '../core/signal/urlCodec';
 
 function makeConv(overrides: Partial<ConvolutionConfig>): ConvolutionConfig {
   return {
@@ -206,5 +207,18 @@ describe('Convolution engine analytic identities', () => {
     expect(shiftedDt!.kMax).toBeGreaterThanOrEqual(12);
     expect(shiftedDt!.nMin).toBeLessThanOrEqual(10);
     expect(shiftedDt!.nMax).toBeGreaterThanOrEqual(13);
+  });
+
+  it('round-trips ConvolutionConfig and cursor through URL query encoding', () => {
+    const sample = CONVOLUTION_PRESETS[1];
+    const query = encodeConvolutionToQuery(sample, 0.75);
+    const decoded = decodeConvolutionFromQuery(`?${query}`);
+    expect(decoded).not.toBeNull();
+    expect(decoded!.config.domain).toBe(sample.domain);
+    expect(decoded!.config.xExpression).toBe(sample.xExpression);
+    expect(decoded!.config.hExpression).toBe(sample.hExpression);
+    expect(decoded!.config.tauMin).toBe(sample.tauMin);
+    expect(decoded!.config.tauMax).toBe(sample.tauMax);
+    expect(decoded!.cursor).toBeCloseTo(0.75, 4);
   });
 });

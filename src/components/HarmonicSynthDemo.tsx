@@ -265,7 +265,7 @@ export function HarmonicSynthDemo() {
           step={1}
           value={harmonics}
           onChange={(e) => setHarmonics(Number(e.target.value))}
-          style={{ width: '100%', accentColor: 'var(--pen-input)', minHeight: '28px', cursor: 'pointer' }}
+          className="paper-inset-range"
         />
       </div>
 
