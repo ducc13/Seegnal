@@ -1,5 +1,6 @@
-import { MAX_EXPR_LENGTH } from '../math/conventions';
+import { MAX_EXPR_LENGTH, MAX_SAMPLES } from '../math/conventions';
 import type { ConvolutionConfig } from './convolution';
+import type { CtftConfig, FrequencyUnit, SpectrumDisplayMode } from './ctft';
 import type { SignalDefinition, SignalParameter } from './types';
 
 interface EncodedSignalPayload {
@@ -163,6 +164,93 @@ export function decodeConvolutionFromQuery(
         ...(fin(raw.k1) ? { kMax: raw.k1 } : {}),
       },
       ...(fin(raw.cur) ? { cursor: raw.cur } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
+interface EncodedCtftPayload {
+  e: string;
+  t0?: number;
+  t1?: number;
+  ns?: number;
+  fu?: FrequencyUnit;
+  f0?: number;
+  f1?: number;
+  dm?: SpectrumDisplayMode;
+  an?: boolean;
+  p?: Array<{ n: string; v: number; mn: number; mx: number; st: number; l?: string }>;
+}
+
+export function encodeCtftToQuery(
+  cfg: CtftConfig,
+  displayMode?: SpectrumDisplayMode,
+  showAnalytic?: boolean
+): string {
+  const payload: EncodedCtftPayload = {
+    e: cfg.expression,
+    t0: cfg.tMin,
+    t1: cfg.tMax,
+    ns: cfg.numSamples,
+    fu: cfg.freqUnit,
+    f0: cfg.fMin,
+    f1: cfg.fMax,
+    ...(displayMode ? { dm: displayMode } : {}),
+    ...(typeof showAnalytic === 'boolean' ? { an: showAnalytic } : {}),
+    p: cfg.params.map((p) => ({
+      n: p.name,
+      v: p.value,
+      mn: p.min,
+      mx: p.max,
+      st: p.step,
+      ...(p.label ? { l: p.label } : {}),
+    })),
+  };
+  return `ft=${toBase64Url(JSON.stringify(payload))}`;
+}
+
+export function decodeCtftFromQuery(
+  search: string
+): { config: Partial<CtftConfig>; displayMode?: SpectrumDisplayMode; showAnalytic?: boolean } | null {
+  try {
+    const query = search.startsWith('?') ? search.slice(1) : search;
+    const params = new URLSearchParams(query);
+    const encoded = params.get('ft');
+    if (!encoded) return null;
+
+    const raw = JSON.parse(fromBase64Url(encoded)) as EncodedCtftPayload;
+    if (!raw || typeof raw.e !== 'string' || raw.e.length > MAX_EXPR_LENGTH) {
+      return null;
+    }
+
+    const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+    const decodedParams: SignalParameter[] = Array.isArray(raw.p)
+      ? raw.p
+          .filter((item) => item && typeof item.n === 'string' && typeof item.v === 'number')
+          .map((item) => ({
+            name: item.n,
+            label: item.l,
+            value: item.v,
+            min: fin(item.mn) ? item.mn : -10,
+            max: fin(item.mx) ? item.mx : 10,
+            step: fin(item.st) && item.st > 0 ? item.st : 0.1,
+          }))
+      : [];
+
+    return {
+      config: {
+        expression: raw.e,
+        ...(fin(raw.t0) ? { tMin: raw.t0 } : {}),
+        ...(fin(raw.t1) ? { tMax: raw.t1 } : {}),
+        ...(fin(raw.ns) ? { numSamples: Math.max(100, Math.min(MAX_SAMPLES, Math.floor(raw.ns))) } : {}),
+        ...(raw.fu === 'hz' || raw.fu === 'omega' ? { freqUnit: raw.fu } : {}),
+        ...(fin(raw.f0) ? { fMin: raw.f0 } : {}),
+        ...(fin(raw.f1) ? { fMax: raw.f1 } : {}),
+        params: decodedParams,
+      },
+      ...(raw.dm === 'mag-phase' || raw.dm === 're-im' ? { displayMode: raw.dm } : {}),
+      ...(typeof raw.an === 'boolean' ? { showAnalytic: raw.an } : {}),
     };
   } catch {
     return null;

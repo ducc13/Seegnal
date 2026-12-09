@@ -47,7 +47,7 @@ export const SYLLABUS_MODULES: SyllabusModule[] = [
   {
     path: '/lab/ctft',
     label: 'CTFT',
-    active: false,
+    active: true,
     summary: 'Compare analytic Fourier transform pairs with finite-window approximations.',
   },
   {

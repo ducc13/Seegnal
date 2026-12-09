@@ -4,6 +4,7 @@ import { SignalProvider } from './context/SignalContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ComingSoonPage } from './pages/ComingSoonPage';
 import { ConvolutionPage } from './pages/ConvolutionPage';
+import { CtftPage } from './pages/CtftPage';
 import { HomePage } from './pages/HomePage';
 import { PlaygroundPage } from './pages/PlaygroundPage';
 
@@ -60,15 +61,7 @@ export function App() {
                   />
                 }
               />
-              <Route
-                path="/lab/ctft"
-                element={
-                  <ComingSoonPage
-                    title="Continuous-Time Fourier Transform (CTFT)"
-                    description="Compare analytic CTFT pairs with finite-window numerical approximations and see time-frequency duality."
-                  />
-                }
-              />
+              <Route path="/lab/ctft" element={<CtftPage />} />
               <Route
                 path="/lab/dtft"
                 element={

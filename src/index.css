@@ -769,6 +769,12 @@ a {
   transition: background-color 140ms ease;
 }
 
+@media (min-width: 601px) {
+  .syllabus-grid .syllabus-row:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
 @media (hover: hover) and (pointer: fine) {
   .syllabus-live:hover,
   .syllabus-row:hover {
