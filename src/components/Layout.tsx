@@ -65,7 +65,7 @@ export const SYLLABUS_MODULES: SyllabusModule[] = [
   {
     path: '/lab/sampling',
     label: 'Sampling',
-    active: false,
+    active: true,
     summary: 'Sample continuous signals above and below Nyquist and observe aliasing live.',
   },
   {

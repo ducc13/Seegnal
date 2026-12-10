@@ -1678,21 +1678,31 @@ export function evaluateCtft(config: CtftConfig): CtftResult {
     );
   }
 
+  const matched = matchAnalyticCtft(config.expression, paramMap);
+  let signalToneMaxHz = 0;
+  if (matched) {
+    for (const d of matched.spectralDiracsHz) {
+      signalToneMaxHz = Math.max(signalToneMaxHz, Math.abs(d.positionHz));
+    }
+    for (const dfEdge of matched.discontinuityFreqsHz) {
+      signalToneMaxHz = Math.max(signalToneMaxHz, Math.abs(dfEdge));
+    }
+  }
   const effectiveSampleRate = (nTime - 1) / spanT;
   const nyquistHz = effectiveSampleRate / 2;
   const maxAbsFreqHz = Math.max(Math.abs(fStart), Math.abs(fEnd));
-  const isAliasedWarning = maxAbsFreqHz > nyquistHz;
+  const isAliasedWarning = maxAbsFreqHz > nyquistHz || signalToneMaxHz > nyquistHz;
   if (isAliasedWarning) {
-    const maxDisplay = config.freqUnit === 'omega' ? `${(maxAbsFreqHz * twoPi).toFixed(1)} rad/s` : `${maxAbsFreqHz.toFixed(1)} Hz`;
+    const culpritHz = Math.max(maxAbsFreqHz, signalToneMaxHz);
+    const maxDisplay = config.freqUnit === 'omega' ? `${(culpritHz * twoPi).toFixed(1)} rad/s` : `${culpritHz.toFixed(1)} Hz`;
     const nyqDisplay = config.freqUnit === 'omega' ? `${(nyquistHz * twoPi).toFixed(1)} rad/s` : `${nyquistHz.toFixed(1)} Hz`;
     warnings.push(
-      `Frequency range reaches ${maxDisplay}, above the time-grid Nyquist limit (${nyqDisplay} from ${nTime} pts). Raise Time pts or narrow frequency bounds to prevent numerical aliasing.`
+      `${signalToneMaxHz > nyquistHz ? 'Signal frequency reaches' : 'Frequency range reaches'} ${maxDisplay}, above the time-grid Nyquist limit (${nyqDisplay} from ${nTime} pts). Raise Time pts or narrow [t_min, t_max] to prevent numerical aliasing.`
     );
   }
 
   // Analytic pair evaluation (if matched)
   let analytic: AnalyticCtftEvaluated | undefined;
-  const matched = matchAnalyticCtft(config.expression, paramMap);
   if (matched) {
     const aRe: number[] = new Array(nFreq);
     const aIm: number[] = new Array(nFreq);

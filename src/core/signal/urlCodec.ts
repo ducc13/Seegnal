@@ -8,6 +8,7 @@ import {
   type MagScaleMode,
   type WindowKind,
 } from './dft';
+import type { ReconstructionKind, SamplingConfig } from './sampling';
 import type { SignalDefinition, SignalParameter } from './types';
 
 interface EncodedSignalPayload {
@@ -366,6 +367,102 @@ export function decodeDftFromQuery(
       ...(raw.dm === 'mag-phase' || raw.dm === 're-im' ? { displayMode: raw.dm } : {}),
       ...(raw.ms === 'linear' || raw.ms === 'db' ? { magScale: raw.ms } : {}),
       ...(typeof raw.env === 'boolean' ? { showEnvelope: raw.env } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
+interface EncodedSamplingPayload {
+  e: string;
+  fs?: number;
+  t0?: number;
+  t1?: number;
+  fv?: number;
+  rc?: ReconstructionKind;
+  sx?: boolean;
+  sh?: boolean;
+  sr?: boolean;
+  p?: Array<{ n: string; v: number; mn: number; mx: number; st: number; l?: string }>;
+}
+
+export function encodeSamplingToQuery(
+  cfg: SamplingConfig,
+  showOriginal?: boolean,
+  showReconstructed?: boolean,
+  showReplicas?: boolean
+): string {
+  const payload: EncodedSamplingPayload = {
+    e: cfg.expression,
+    fs: cfg.sampleRate,
+    t0: cfg.tMin,
+    t1: cfg.tMax,
+    fv: cfg.fViewMax,
+    rc: cfg.reconstruction,
+    ...(typeof showOriginal === 'boolean' ? { sx: showOriginal } : {}),
+    ...(typeof showReconstructed === 'boolean' ? { sh: showReconstructed } : {}),
+    ...(typeof showReplicas === 'boolean' ? { sr: showReplicas } : {}),
+    p: cfg.params.map((p) => ({
+      n: p.name,
+      v: p.value,
+      mn: p.min,
+      mx: p.max,
+      st: p.step,
+      ...(p.label ? { l: p.label } : {}),
+    })),
+  };
+  return `smp=${toBase64Url(JSON.stringify(payload))}`;
+}
+
+export function decodeSamplingFromQuery(
+  search: string
+): {
+  config: Partial<SamplingConfig>;
+  showOriginal?: boolean;
+  showReconstructed?: boolean;
+  showReplicas?: boolean;
+} | null {
+  try {
+    const query = search.startsWith('?') ? search.slice(1) : search;
+    const params = new URLSearchParams(query);
+    const encoded = params.get('smp');
+    if (!encoded) return null;
+
+    const raw = JSON.parse(fromBase64Url(encoded)) as EncodedSamplingPayload;
+    if (!raw || typeof raw.e !== 'string' || raw.e.length > MAX_EXPR_LENGTH) {
+      return null;
+    }
+
+    const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+    const validRec = (r: unknown): r is ReconstructionKind =>
+      r === 'sinc' || r === 'zoh' || r === 'foh';
+
+    const decodedParams: SignalParameter[] = Array.isArray(raw.p)
+      ? raw.p
+          .filter((item) => item && typeof item.n === 'string' && typeof item.v === 'number')
+          .map((item) => ({
+            name: item.n,
+            label: item.l,
+            value: item.v,
+            min: fin(item.mn) ? item.mn : -10,
+            max: fin(item.mx) ? item.mx : 10,
+            step: fin(item.st) && item.st > 0 ? item.st : 0.1,
+          }))
+      : [];
+
+    return {
+      config: {
+        expression: raw.e,
+        ...(fin(raw.fs) && raw.fs > 0 ? { sampleRate: raw.fs } : {}),
+        ...(fin(raw.t0) ? { tMin: raw.t0 } : {}),
+        ...(fin(raw.t1) ? { tMax: raw.t1 } : {}),
+        ...(fin(raw.fv) && raw.fv > 0 ? { fViewMax: raw.fv } : {}),
+        ...(validRec(raw.rc) ? { reconstruction: raw.rc } : {}),
+        params: decodedParams,
+      },
+      ...(typeof raw.sx === 'boolean' ? { showOriginal: raw.sx } : {}),
+      ...(typeof raw.sh === 'boolean' ? { showReconstructed: raw.sh } : {}),
+      ...(typeof raw.sr === 'boolean' ? { showReplicas: raw.sr } : {}),
     };
   } catch {
     return null;

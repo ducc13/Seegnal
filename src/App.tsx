@@ -8,6 +8,7 @@ import { CtftPage } from './pages/CtftPage';
 import { DftPage } from './pages/DftPage';
 import { HomePage } from './pages/HomePage';
 import { PlaygroundPage } from './pages/PlaygroundPage';
+import { SamplingPage } from './pages/SamplingPage';
 
 function HomeOrSharedSignalRedirect() {
   const location = useLocation();
@@ -73,15 +74,7 @@ export function App() {
                 }
               />
               <Route path="/lab/dft" element={<DftPage />} />
-              <Route
-                path="/lab/sampling"
-                element={
-                  <ComingSoonPage
-                    title="Sampling & Aliasing"
-                    description="Sample continuous signals above and below the Nyquist rate and see aliasing happen in real time."
-                  />
-                }
-              />
+              <Route path="/lab/sampling" element={<SamplingPage />} />
               <Route
                 path="/lab/z-transform"
                 element={

@@ -177,7 +177,9 @@ export function DftPlots({
       const tVal = result.timeAxis[idx];
       const xr = result.windowedRe[idx];
       const xi = result.windowedIm[idx];
-      const head = isCt ? `n=${nVal} (t=${tVal.toFixed(3)}s)` : `n = ${nVal}`;
+      const head = isCt
+        ? `n=${nVal} (t=${fs >= 500 ? `${(tVal * 1000).toFixed(3)}ms` : `${tVal.toFixed(3)}s`})`
+        : `n = ${nVal}`;
       if (!result.xIsComplex) {
         return `${head}  |  x_w = ${formatCrosshairVal(xr)}`;
       }
