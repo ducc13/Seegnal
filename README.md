@@ -12,7 +12,7 @@ An open-source, 100% client-side interactive **Signals & Systems** learning lab 
 - **Signal Playground**
   - Continuous-time `x(t)` line plots and discrete-time `x[n]` stem plots
   - Safe, restricted `mathjs` expression parser (no `eval()`, no `new Function()`, compile-once per edit, AST allowlist)
-  - Built-in S&S functions: `u(t)`/`u(n)`, `rect(t)`, `tri(t)`, normalized `sinc(t)`, `sgn(t)`, `ramp(t)`, `delta(n)`/`delta(t)`, complex numbers (`j`/`i`), and piecewise expressions (`t < 0 ? 0 : exp(-t)`)
+  - Built-in SnS functions: `u(t)`/`u(n)`, `rect(t)`, `tri(t)`, normalized `sinc(t)`, `sgn(t)`, `ramp(t)`, `delta(n)`/`delta(t)`, complex numbers (`j`/`i`), and piecewise expressions (`t < 0 ? 0 : exp(-t)`)
   - Symbolic Dirac impulse `δ(t)` arrow rendering and discontinuity-aware line breaks
   - Custom parameter sliders, time/amplitude transforms, signal combination (`+`, `·`), PNG export, and shareable URL links
   - Dark mode default + light mode toggle
