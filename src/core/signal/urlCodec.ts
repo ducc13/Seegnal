@@ -1,6 +1,13 @@
 import { MAX_EXPR_LENGTH, MAX_SAMPLES } from '../math/conventions';
 import type { ConvolutionConfig } from './convolution';
 import type { CtftConfig, FrequencyUnit, SpectrumDisplayMode } from './ctft';
+import {
+  MAX_DFT_FFT_SIZE,
+  type DftConfig,
+  type DftDisplayMode,
+  type MagScaleMode,
+  type WindowKind,
+} from './dft';
 import type { SignalDefinition, SignalParameter } from './types';
 
 interface EncodedSignalPayload {
@@ -251,6 +258,114 @@ export function decodeCtftFromQuery(
       },
       ...(raw.dm === 'mag-phase' || raw.dm === 're-im' ? { displayMode: raw.dm } : {}),
       ...(typeof raw.an === 'boolean' ? { showAnalytic: raw.an } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
+interface EncodedDftPayload {
+  d: 'ct' | 'dt';
+  e: string;
+  n: number;
+  fs?: number;
+  t0?: number;
+  n0?: number;
+  w?: WindowKind;
+  zp?: number;
+  ctr?: boolean;
+  dt?: boolean;
+  dm?: DftDisplayMode;
+  ms?: MagScaleMode;
+  env?: boolean;
+  p?: Array<{ n: string; v: number; mn: number; mx: number; st: number; l?: string }>;
+}
+
+export function encodeDftToQuery(
+  cfg: DftConfig,
+  displayMode?: DftDisplayMode,
+  magScale?: MagScaleMode,
+  showEnvelope?: boolean
+): string {
+  const payload: EncodedDftPayload = {
+    d: cfg.domain,
+    e: cfg.expression,
+    n: cfg.numSamples,
+    fs: cfg.sampleRate,
+    t0: cfg.tStart,
+    n0: cfg.nStart,
+    w: cfg.window,
+    zp: cfg.zeroPadFactor,
+    ctr: cfg.centered,
+    dt: cfg.scaleByDt,
+    ...(displayMode ? { dm: displayMode } : {}),
+    ...(magScale ? { ms: magScale } : {}),
+    ...(typeof showEnvelope === 'boolean' ? { env: showEnvelope } : {}),
+    p: cfg.params.map((p) => ({
+      n: p.name,
+      v: p.value,
+      mn: p.min,
+      mx: p.max,
+      st: p.step,
+      ...(p.label ? { l: p.label } : {}),
+    })),
+  };
+  return `dft=${toBase64Url(JSON.stringify(payload))}`;
+}
+
+export function decodeDftFromQuery(
+  search: string
+): {
+  config: Partial<DftConfig>;
+  displayMode?: DftDisplayMode;
+  magScale?: MagScaleMode;
+  showEnvelope?: boolean;
+} | null {
+  try {
+    const query = search.startsWith('?') ? search.slice(1) : search;
+    const params = new URLSearchParams(query);
+    const encoded = params.get('dft');
+    if (!encoded) return null;
+
+    const raw = JSON.parse(fromBase64Url(encoded)) as EncodedDftPayload;
+    if (!raw || (raw.d !== 'ct' && raw.d !== 'dt') || typeof raw.e !== 'string' || raw.e.length > MAX_EXPR_LENGTH) {
+      return null;
+    }
+
+    const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+    const validWin = (w: unknown): w is WindowKind =>
+      w === 'rect' || w === 'hann' || w === 'hamming' || w === 'blackman';
+
+    const decodedParams: SignalParameter[] = Array.isArray(raw.p)
+      ? raw.p
+          .filter((item) => item && typeof item.n === 'string' && typeof item.v === 'number')
+          .map((item) => ({
+            name: item.n,
+            label: item.l,
+            value: item.v,
+            min: fin(item.mn) ? item.mn : -10,
+            max: fin(item.mx) ? item.mx : 10,
+            step: fin(item.st) && item.st > 0 ? item.st : 0.1,
+          }))
+      : [];
+
+    return {
+      config: {
+        domain: raw.d,
+        expression: raw.e,
+        ...(fin(raw.n) ? { numSamples: Math.max(4, Math.min(MAX_DFT_FFT_SIZE, Math.floor(raw.n))) } : {}),
+        ...(fin(raw.fs) && raw.fs > 0 ? { sampleRate: raw.fs } : {}),
+        ...(fin(raw.t0) ? { tStart: raw.t0 } : {}),
+        ...(fin(raw.n0) ? { nStart: Math.round(raw.n0) } : {}),
+        ...(validWin(raw.w) ? { window: raw.w } : {}),
+        ...(fin(raw.zp) ? { zeroPadFactor: Math.max(1, Math.min(8, Math.floor(raw.zp))) } : {}),
+        ...(typeof raw.ctr === 'boolean' ? { centered: raw.ctr } : {}),
+        ...(typeof raw.dt === 'boolean' ? { scaleByDt: raw.dt } : {}),
+        params: decodedParams,
+      },
+      ...(raw.dm === 'mag-phase' || raw.dm === 're-im' ? { displayMode: raw.dm } : {}),
+      ...(raw.ms === 'linear' || raw.ms === 'db' ? { magScale: raw.ms } : {}),
+      ...(typeof raw.env === 'boolean' ? { showEnvelope: raw.env } : {}),
     };
   } catch {
     return null;

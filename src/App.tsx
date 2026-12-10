@@ -5,6 +5,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { ComingSoonPage } from './pages/ComingSoonPage';
 import { ConvolutionPage } from './pages/ConvolutionPage';
 import { CtftPage } from './pages/CtftPage';
+import { DftPage } from './pages/DftPage';
 import { HomePage } from './pages/HomePage';
 import { PlaygroundPage } from './pages/PlaygroundPage';
 
@@ -71,15 +72,7 @@ export function App() {
                   />
                 }
               />
-              <Route
-                path="/lab/dft"
-                element={
-                  <ComingSoonPage
-                    title="DFT / FFT"
-                    description="Understand why FFT output is not the CTFT: spectral leakage, zero-padding, and windowing."
-                  />
-                }
-              />
+              <Route path="/lab/dft" element={<DftPage />} />
               <Route
                 path="/lab/sampling"
                 element={

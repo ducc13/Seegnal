@@ -59,7 +59,7 @@ export const SYLLABUS_MODULES: SyllabusModule[] = [
   {
     path: '/lab/dft',
     label: 'DFT / FFT',
-    active: false,
+    active: true,
     summary: 'See why FFT output is not the CTFT: spectral leakage, zero-padding, and windows.',
   },
   {
