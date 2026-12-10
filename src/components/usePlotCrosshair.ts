@@ -93,8 +93,33 @@ export function usePlotCrosshair({
 
       pillEl.textContent = formatReadout(idx);
       const pillW = pillEl.offsetWidth || 180;
-      const pillX = Math.max(8, Math.min(xPx - pillW / 2, stageRect.width - pillW - 8));
-      pillEl.style.transform = `translate3d(${pillX.toFixed(1)}px, 0, 0)`;
+      const pillH = pillEl.offsetHeight || 26;
+      let pillX = Math.max(8, Math.min(xPx - pillW / 2, stageRect.width - pillW - 8));
+      let pillY = 0;
+
+      // Never overlap Plotly's top-right modebar (camera, zoom, pan, reset buttons)
+      const modebar = gd.querySelector('.modebar') as HTMLElement | null;
+      if (modebar) {
+        const mbRect = modebar.getBoundingClientRect();
+        if (mbRect.width > 0 && mbRect.height > 0) {
+          const mbLeft = mbRect.left - stageRect.left;
+          const mbTop = mbRect.top - stageRect.top;
+          const mbBottom = mbRect.bottom - stageRect.top;
+          const pillTopBase = 6;
+          const overlapsY = pillTopBase + pillH > mbTop - 2 && pillTopBase < mbBottom + 4;
+          const overlapsX = pillX + pillW > mbLeft - 8;
+          if (overlapsY && overlapsX) {
+            const maxLeftOfModebar = mbLeft - pillW - 10;
+            if (maxLeftOfModebar >= 8) {
+              pillX = maxLeftOfModebar;
+            } else {
+              pillY = Math.max(0, mbBottom + 4 - pillTopBase);
+            }
+          }
+        }
+      }
+
+      pillEl.style.transform = `translate3d(${pillX.toFixed(1)}px, ${pillY.toFixed(1)}px, 0)`;
       pillEl.style.opacity = '1';
       focusIdxRef.current = idx;
     },
@@ -156,8 +181,20 @@ export function usePlotCrosshair({
   );
 
   const stageHandlers = {
-    onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => handlePointerInspect(e.clientX),
-    onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => handlePointerInspect(e.clientX),
+    onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
+      if ((e.target as HTMLElement | null)?.closest('.modebar')) {
+        hide();
+        return;
+      }
+      handlePointerInspect(e.clientX);
+    },
+    onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
+      if ((e.target as HTMLElement | null)?.closest('.modebar')) {
+        hide();
+        return;
+      }
+      handlePointerInspect(e.clientX);
+    },
     onPointerLeave: (e: React.PointerEvent<HTMLDivElement>) => {
       if (e.pointerType === 'mouse' && stageRef.current !== document.activeElement) {
         hide();

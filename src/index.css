@@ -1198,6 +1198,10 @@ a {
   outline: none;
 }
 
+.js-plotly-plot .plotly .modebar {
+  z-index: 12 !important;
+}
+
 .plot-stage:focus-visible {
   box-shadow: 0 0 0 2px var(--paper-card), 0 0 0 4px var(--pen-input);
 }
