@@ -53,7 +53,7 @@ export const SYLLABUS_MODULES: SyllabusModule[] = [
   {
     path: '/lab/dtft',
     label: 'DTFT',
-    active: false,
+    active: true,
     summary: 'Explore 2π-periodic continuous frequency spectra of discrete sequences.',
   },
   {

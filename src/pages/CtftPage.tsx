@@ -126,7 +126,7 @@ export function CtftPage() {
       setHandoffNotice(`Loaded x(t) = ${activeSignal.expression} from Signal Playground.`);
     } else {
       setHandoffNotice(
-        'Your active Signal Playground waveform is discrete-time x[n]. CTFT applies to continuous-time x(t) signals; kept the current CT signal here (DTFT / DFT modules are coming soon).'
+        'Your active Signal Playground waveform is discrete-time x[n]. CTFT applies to continuous-time x(t) signals; kept the current CT signal here (use DTFT or DFT / FFT for discrete sequences).'
       );
     }
     clearHandoff();

@@ -586,6 +586,9 @@ export function PlaygroundPage() {
               <button type="button" className="btn btn-sm" onClick={() => handleSendTo('/lab/ctft', 'CTFT')}>
                 Fourier (CTFT) <ArrowRight size={13} aria-hidden="true" />
               </button>
+              <button type="button" className="btn btn-sm" onClick={() => handleSendTo('/lab/dtft', 'DTFT')}>
+                DTFT <ArrowRight size={13} aria-hidden="true" />
+              </button>
               <button type="button" className="btn btn-sm" onClick={() => handleSendTo('/lab/dft', 'DFT / FFT')}>
                 DFT / FFT <ArrowRight size={13} aria-hidden="true" />
               </button>

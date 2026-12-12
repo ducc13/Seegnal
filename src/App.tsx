@@ -6,6 +6,7 @@ import { ComingSoonPage } from './pages/ComingSoonPage';
 import { ConvolutionPage } from './pages/ConvolutionPage';
 import { CtftPage } from './pages/CtftPage';
 import { DftPage } from './pages/DftPage';
+import { DtftPage } from './pages/DtftPage';
 import { HomePage } from './pages/HomePage';
 import { PlaygroundPage } from './pages/PlaygroundPage';
 import { SamplingPage } from './pages/SamplingPage';
@@ -64,15 +65,7 @@ export function App() {
                 }
               />
               <Route path="/lab/ctft" element={<CtftPage />} />
-              <Route
-                path="/lab/dtft"
-                element={
-                  <ComingSoonPage
-                    title="Discrete-Time Fourier Transform (DTFT)"
-                    description="Inspect 2π-periodic continuous spectra of discrete sequences."
-                  />
-                }
-              />
+              <Route path="/lab/dtft" element={<DtftPage />} />
               <Route path="/lab/dft" element={<DftPage />} />
               <Route path="/lab/sampling" element={<SamplingPage />} />
               <Route

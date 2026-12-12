@@ -8,6 +8,7 @@ import {
   type MagScaleMode,
   type WindowKind,
 } from './dft';
+import type { DtftConfig, DtftDisplayMode, DtftFreqUnit } from './dtft';
 import type { ReconstructionKind, SamplingConfig } from './sampling';
 import type { SignalDefinition, SignalParameter } from './types';
 
@@ -463,6 +464,99 @@ export function decodeSamplingFromQuery(
       ...(typeof raw.sx === 'boolean' ? { showOriginal: raw.sx } : {}),
       ...(typeof raw.sh === 'boolean' ? { showReconstructed: raw.sh } : {}),
       ...(typeof raw.sr === 'boolean' ? { showReplicas: raw.sr } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
+interface EncodedDtftPayload {
+  e: string;
+  n0?: number;
+  n1?: number;
+  fu?: DtftFreqUnit;
+  w0?: number;
+  w1?: number;
+  dm?: DtftDisplayMode;
+  an?: boolean;
+  dft?: boolean;
+  p?: Array<{ n: string; v: number; mn: number; mx: number; st: number; l?: string }>;
+}
+
+export function encodeDtftToQuery(
+  cfg: DtftConfig,
+  displayMode?: DtftDisplayMode,
+  showAnalytic?: boolean,
+  showDftOverlay?: boolean
+): string {
+  const payload: EncodedDtftPayload = {
+    e: cfg.expression,
+    n0: cfg.nMin,
+    n1: cfg.nMax,
+    fu: cfg.freqUnit,
+    w0: cfg.omegaMin,
+    w1: cfg.omegaMax,
+    ...(displayMode ? { dm: displayMode } : {}),
+    ...(typeof showAnalytic === 'boolean' ? { an: showAnalytic } : {}),
+    ...(typeof showDftOverlay === 'boolean' ? { dft: showDftOverlay } : {}),
+    p: cfg.params.map((p) => ({
+      n: p.name,
+      v: p.value,
+      mn: p.min,
+      mx: p.max,
+      st: p.step,
+      ...(p.label ? { l: p.label } : {}),
+    })),
+  };
+  return `dtft=${toBase64Url(JSON.stringify(payload))}`;
+}
+
+export function decodeDtftFromQuery(
+  search: string
+): {
+  config: Partial<DtftConfig>;
+  displayMode?: DtftDisplayMode;
+  showAnalytic?: boolean;
+  showDftOverlay?: boolean;
+} | null {
+  try {
+    const query = search.startsWith('?') ? search.slice(1) : search;
+    const params = new URLSearchParams(query);
+    const encoded = params.get('dtft');
+    if (!encoded) return null;
+
+    const raw = JSON.parse(fromBase64Url(encoded)) as EncodedDtftPayload;
+    if (!raw || typeof raw.e !== 'string' || raw.e.length > MAX_EXPR_LENGTH) {
+      return null;
+    }
+
+    const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+    const decodedParams: SignalParameter[] = Array.isArray(raw.p)
+      ? raw.p
+          .filter((item) => item && typeof item.n === 'string' && typeof item.v === 'number')
+          .map((item) => ({
+            name: item.n,
+            label: item.l,
+            value: item.v,
+            min: fin(item.mn) ? item.mn : -10,
+            max: fin(item.mx) ? item.mx : 10,
+            step: fin(item.st) && item.st > 0 ? item.st : 0.1,
+          }))
+      : [];
+
+    return {
+      config: {
+        expression: raw.e,
+        ...(fin(raw.n0) ? { nMin: Math.round(raw.n0) } : {}),
+        ...(fin(raw.n1) ? { nMax: Math.round(raw.n1) } : {}),
+        ...(raw.fu === 'rad' || raw.fu === 'cycles' ? { freqUnit: raw.fu } : {}),
+        ...(fin(raw.w0) ? { omegaMin: raw.w0 } : {}),
+        ...(fin(raw.w1) ? { omegaMax: raw.w1 } : {}),
+        params: decodedParams,
+      },
+      ...(raw.dm === 'mag-phase' || raw.dm === 're-im' ? { displayMode: raw.dm } : {}),
+      ...(typeof raw.an === 'boolean' ? { showAnalytic: raw.an } : {}),
+      ...(typeof raw.dft === 'boolean' ? { showDftOverlay: raw.dft } : {}),
     };
   } catch {
     return null;
