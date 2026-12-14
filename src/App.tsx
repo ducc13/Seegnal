@@ -9,6 +9,7 @@ import { DftPage } from './pages/DftPage';
 import { DtftPage } from './pages/DtftPage';
 import { FourierSeriesPage } from './pages/FourierSeriesPage';
 import { HomePage } from './pages/HomePage';
+import { LtiPage } from './pages/LtiPage';
 import { PlaygroundPage } from './pages/PlaygroundPage';
 import { SamplingPage } from './pages/SamplingPage';
 import { ZTransformPage } from './pages/ZTransformPage';
@@ -47,15 +48,7 @@ export function App() {
                   />
                 }
               />
-              <Route
-                path="/lab/lti"
-                element={
-                  <ComingSoonPage
-                    title="LTI Systems"
-                    description="Test linearity, time-invariance, causality, and BIBO stability interactively with live counterexamples."
-                  />
-                }
-              />
+              <Route path="/lab/lti" element={<LtiPage />} />
               <Route path="/lab/convolution" element={<ConvolutionPage />} />
               <Route path="/lab/fourier-series" element={<FourierSeriesPage />} />
               <Route path="/lab/ctft" element={<CtftPage />} />

@@ -10,6 +10,7 @@ import {
 } from './dft';
 import type { DtftConfig, DtftDisplayMode, DtftFreqUnit } from './dtft';
 import type { FourierSeriesConfig, SpectrumBasisMode } from './fourierSeries';
+import type { LtiPropertyTab, LtiSystemConfig } from './lti';
 import type { ReconstructionKind, SamplingConfig } from './sampling';
 import type { SignalDefinition, SignalParameter } from './types';
 import type { PoleZeroEntry, RocMode, ZTransformConfig } from './ztransform';
@@ -714,6 +715,51 @@ export function decodeFourierSeriesFromQuery(
         params: decodedParams,
       },
       ...(raw.bm === 'complex' || raw.bm === 'trig' ? { basisMode: raw.bm } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
+interface EncodedLtiPayload {
+  d: 'ct' | 'dt';
+  r: string;
+  s?: number;
+  t?: LtiPropertyTab;
+}
+
+export function encodeLtiToQuery(cfg: LtiSystemConfig, activeTab?: LtiPropertyTab): string {
+  const payload: EncodedLtiPayload = {
+    d: cfg.domain,
+    r: cfg.rule,
+    s: cfg.shiftAmount,
+    ...(activeTab ? { t: activeTab } : {}),
+  };
+  return `lti=${toBase64Url(JSON.stringify(payload))}`;
+}
+
+export function decodeLtiFromQuery(
+  search: string
+): { config: Partial<LtiSystemConfig>; activeTab?: LtiPropertyTab } | null {
+  try {
+    const query = search.startsWith('?') ? search.slice(1) : search;
+    const params = new URLSearchParams(query);
+    const encoded = params.get('lti');
+    if (!encoded) return null;
+
+    const raw = JSON.parse(fromBase64Url(encoded)) as EncodedLtiPayload;
+    if (!raw || (raw.d !== 'ct' && raw.d !== 'dt') || typeof raw.r !== 'string' || raw.r.length > MAX_EXPR_LENGTH) {
+      return null;
+    }
+    const validTab = (t: unknown): t is LtiPropertyTab =>
+      t === 'linearity' || t === 'time-invariance' || t === 'causality' || t === 'memory' || t === 'stability';
+    return {
+      config: {
+        domain: raw.d,
+        rule: raw.r,
+        ...(typeof raw.s === 'number' && Number.isFinite(raw.s) ? { shiftAmount: raw.s } : {}),
+      },
+      ...(validTab(raw.t) ? { activeTab: raw.t } : {}),
     };
   } catch {
     return null;

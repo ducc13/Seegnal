@@ -1,0 +1,619 @@
+import type { MathNode } from 'mathjs';
+import { MAX_EXPR_LENGTH } from '../math/conventions';
+import type { ParseErrorWithHint, SignalDomain } from '../math/parser';
+import {
+  ALLOWED_CONSTANTS,
+  ALLOWED_FUNCTIONS,
+  getDomainBuiltins,
+  parseSafeAst,
+} from '../math/sandbox';
+import type { SignalMetadata } from './types';
+
+export type LtiPropertyTab =
+  | 'linearity'
+  | 'time-invariance'
+  | 'causality'
+  | 'memory'
+  | 'stability';
+
+export interface LtiSystemConfig {
+  id: string;
+  name: string;
+  domain: SignalDomain;
+  rule: string;
+  shiftAmount: number;
+  metadata?: SignalMetadata;
+}
+
+export interface PropertyCheckResult {
+  key: LtiPropertyTab;
+  label: string;
+  passed: boolean;
+  verdict: string;
+  detail: string;
+  coords: number[];
+  seriesALabel: string;
+  seriesA: number[];
+  seriesBLabel: string;
+  seriesB: number[];
+  highlightCoord?: number;
+}
+
+export interface LtiEvaluationResult {
+  config: LtiSystemConfig;
+  isLti: boolean;
+  properties: Record<LtiPropertyTab, PropertyCheckResult>;
+  warnings: string[];
+  error?: ParseErrorWithHint;
+}
+
+export const LTI_PRESETS: LtiSystemConfig[] = [
+  {
+    id: 'moving-avg',
+    name: '2-Point Moving Avg',
+    domain: 'dt',
+    rule: '0.5 * (x[n] + x[n - 1])',
+    shiftAmount: 3,
+    metadata: {
+      title: '2-Point Causal Moving Average (FIR LTI Filter)',
+      latex: String.raw`y[n] = \tfrac{1}{2}\left(x[n] + x[n - 1]\right)`,
+      whatsHappening:
+        'Averages the current sample with one past sample—preserving Linearity, Time-Invariance, Causality, and BIBO Stability, while requiring 1 sample of Memory.',
+      why: 'Weighted sums of fixed time-delayed copies x[n − k] are always LTI; keeping finitely many bounded weights guarantees BIBO stability.',
+      whatToNotice:
+        'Click through all 5 tabs: Linearity and Time-Invariance show identical overlapping output curves, while Memory shows response leaking into n = 1 after an impulse at n = 0.',
+      misconception:
+        'Requiring memory (dependance on past inputs like x[n−1]) does NOT violate causality—only depending on FUTURE inputs like x[n+1] breaks causality.',
+    },
+  },
+  {
+    id: 'accumulator',
+    name: 'Discrete Accumulator',
+    domain: 'dt',
+    rule: 'acc(n)',
+    shiftAmount: 3,
+    metadata: {
+      title: 'Causal Accumulator (LTI Yet Unstable!)',
+      latex: String.raw`y[n] = \sum_{k=-\infty}^{n} x[k]`,
+      whatsHappening:
+        'The running sum acc(n) is Linear, Time-Invariant, and Causal—yet feeding a bounded unit step u[n] produces a ramp n + 1 that grows without bound!',
+      why: 'Its impulse response h[n] = u[n] has infinite L¹ sum Σ|h[n]| = ∞, placing a pole right on the unit circle at z = 1.',
+      whatToNotice:
+        'Open the BIBO Stability tab: output climbs linearly past 100 from a bounded input of height 1!',
+      misconception:
+        'An LTI system does NOT automatically guarantee BIBO stability—both integrators ∫x(τ)dτ and accumulators Σx[k] are classic unstable LTI systems.',
+    },
+  },
+  {
+    id: 'time-scaler',
+    name: 'Time Compressor x(2t)',
+    domain: 'ct',
+    rule: 'x(2 * t)',
+    shiftAmount: 2,
+    metadata: {
+      title: 'Time-Compression System (Linear, Non-Causal & Time-Varying)',
+      latex: String.raw`y(t) = x(2t)`,
+      whatsHappening:
+        'Doubling the clock speed preserves superposition (Linearity) and boundedness (BIBO), yet breaks BOTH Time-Invariance and Causality.',
+      why: 'Evaluating y(1) reads x(2) (future relative to t = 1 → non-causal!), and shifting x first by t₀ shifts y by t₀/2 rather than t₀ (time-varying!).',
+      whatToNotice:
+        'Check the Time-Invariance tab: compressing a shifted input lands at t = 1 instead of t = 2!',
+      misconception:
+        'Constant-coefficient formulas without an explicit "t" multiplier can STILL be time-varying whenever t inside x(·) is scaled (2t, −t).',
+    },
+  },
+  {
+    id: 'squarer',
+    name: 'Squarer x(t)²',
+    domain: 'ct',
+    rule: 'x(t)^2',
+    shiftAmount: 2,
+    metadata: {
+      title: 'Instantaneous Squarer (Nonlinear, Time-Invariant, Memoryless)',
+      latex: String.raw`y(t) = \bigl(x(t)\bigr)^2`,
+      whatsHappening:
+        'Squaring depends strictly on x(t) at the present instant (Causal & Memoryless) and treats shifted waveforms identically (Time-Invariant), while breaking superposition.',
+      why: 'Homogeneity fails because T{αx} = α²x² ≠ αx², and cross-terms 2x₁x₂ break additivity.',
+      whatToNotice:
+        'Check Linearity vs Time-Invariance: Linearity splits wide apart due to cross-terms, while Time-Invariance matches identically.',
+      misconception:
+        'Squaring is nonlinear yet completely time-invariant and memoryless.',
+    },
+  },
+  {
+    id: 'affine-offset',
+    name: 'Affine System 2x(t) + 1',
+    domain: 'ct',
+    rule: '2 * x(t) + 1',
+    shiftAmount: 2,
+    metadata: {
+      title: 'Incrementally Linear / Affine Offset (NOT Linear!)',
+      latex: String.raw`y(t) = 2\,x(t) + 1`,
+      whatsHappening:
+        'Adding a constant offset +1 looks like a straight line y = mx + b in algebra—yet in Signals & Systems, y = 2x(t) + 1 FAILS Linearity!',
+      why: 'A linear operator MUST map zero input to zero output (T{0} = 0); here T{0} = 1 ≠ 0, so T{αx₁ + βx₂} adds +1 once instead of (α + β) times.',
+      whatToNotice:
+        'Inspect the Linearity tab: scaling x adds +1 only once in T{αx₁+βx₂}, creating a vertical mismatch against αT{x₁}+βT{x₂}.',
+      misconception:
+        'Graphing a line y = mx + b does NOT make a system "linear" in S&S unless b = 0 (strict superposition requires passing through the origin).',
+    },
+  },
+  {
+    id: 'time-amp',
+    name: 'Time Ramp t · x(t)',
+    domain: 'ct',
+    rule: 't * x(t)',
+    shiftAmount: 2,
+    metadata: {
+      title: 'Explicit Time Multiplier (Linear & Memoryless, Time-Varying & Unstable)',
+      latex: String.raw`y(t) = t\,x(t)`,
+      whatsHappening:
+        'Multiplying by time t scales any input sum cleanly (Linear) at the exact present instant (Causal & Memoryless), while breaking Time-Invariance and BIBO Stability.',
+      why: 'A constant bounded input x(t) = 1 produces y(t) = t → ∞ as t grows, and shifting x doesn’t shift the explicit multiplier t.',
+      whatToNotice:
+        'Compare Causality (passing!) with Time-Invariance and Stability (both failing!).',
+      misconception:
+        'Even memoryless linear systems (y(t) = g(t)x(t)) are unstable whenever g(t) grows unbounded over time.',
+    },
+  },
+];
+
+export function createDefaultLtiConfig(): LtiSystemConfig {
+  return structuredClone(LTI_PRESETS[0]);
+}
+
+const FORBIDDEN_SYSTEM_NAMES = new Set([
+  'import',
+  'createUnit',
+  'evaluate',
+  'parse',
+  'simplify',
+  'derivative',
+  'resolve',
+  'compile',
+  'help',
+  'chain',
+  'parser',
+  'constructor',
+  'prototype',
+  '__proto__',
+]);
+
+const ALLOWED_SYSTEM_FUNCS = new Set([...ALLOWED_FUNCTIONS, 'x', 'acc']);
+
+function preprocessSystemRule(raw: string, domain: SignalDomain): string {
+  // Let DT users naturally write x[n], x[n - 1], etc. -> x(n), x(n - 1)
+  let expr = raw.trim();
+  if (domain === 'dt') {
+    expr = expr.replace(/\bx\s*\[([^\]]+)\]/g, 'x($1)');
+  }
+  return expr;
+}
+
+interface CompiledSystem {
+  evaluate: (coord: number, xFn: (u: number) => number, accFn: (u: number) => number) => number;
+}
+
+function compileSystemRule(
+  rule: string,
+  domain: SignalDomain
+): { compiled?: CompiledSystem; error?: ParseErrorWithHint } {
+  if (!rule || rule.trim().length === 0) {
+    return { error: { message: 'Enter a system rule (e.g. x(t) + x(t - 1) or 0.5*(x[n] + x[n-1])).' } };
+  }
+  if (rule.length > MAX_EXPR_LENGTH) {
+    return { error: { message: `System rule exceeds ${MAX_EXPR_LENGTH} characters.` } };
+  }
+
+  const normalized = preprocessSystemRule(rule, domain);
+  let ast: MathNode;
+  try {
+    ast = parseSafeAst(normalized);
+  } catch (e) {
+    return {
+      error: {
+        message: e instanceof Error ? e.message : 'Syntax error in system rule.',
+        hint:
+          domain === 'ct'
+            ? 'Use x(...) for input signal, e.g. x(t - 1), 2 * x(t) + 1, or acc(t).'
+            : 'Use x[...] or x(...) for input sequence, e.g. 0.5 * (x[n] + x[n - 1]) or acc(n).',
+      },
+    };
+  }
+
+  const varName = domain === 'ct' ? 't' : 'n';
+  let invalidMsg: string | null = null;
+
+  ast.traverse((node, _path, parent) => {
+    if (invalidMsg) return;
+    if (node.type === 'AssignmentNode' || node.type === 'FunctionAssignmentNode') {
+      invalidMsg = 'Do not include "=" in the formula body; enter only the right-hand side expression.';
+      return;
+    }
+    if (node.type === 'AccessorNode' || node.type === 'ArrayNode' || node.type === 'ObjectNode') {
+      invalidMsg = 'Matrix/object syntax is not allowed; write x(n - 1) or x[n - 1] in DT mode.';
+      return;
+    }
+    if (node.type === 'FunctionNode') {
+      const fn = (node as unknown as { fn: MathNode }).fn;
+      if (fn.type !== 'SymbolNode') {
+        invalidMsg = 'Invalid function call.';
+        return;
+      }
+      const fname = (fn as unknown as { name: string }).name;
+      if (FORBIDDEN_SYSTEM_NAMES.has(fname) || !ALLOWED_SYSTEM_FUNCS.has(fname)) {
+        invalidMsg = `Unknown or disallowed function "${fname}". Allowed input calls: x(...), acc(...), and math functions.`;
+      }
+      return;
+    }
+    if (node.type === 'SymbolNode') {
+      const isCallee =
+        parent &&
+        parent.type === 'FunctionNode' &&
+        (parent as unknown as { fn: MathNode }).fn === node;
+      if (isCallee) return;
+      const sym = (node as unknown as { name: string }).name;
+      if (FORBIDDEN_SYSTEM_NAMES.has(sym)) {
+        invalidMsg = `Disallowed identifier "${sym}".`;
+        return;
+      }
+      if (sym !== varName && !ALLOWED_CONSTANTS.has(sym)) {
+        invalidMsg =
+          sym === 'x'
+            ? `Write x(${varName}) as a function call rather than bare x.`
+            : `Unknown symbol "${sym}". In ${domain.toUpperCase()} systems, use "${varName}" as the coordinate and x(...) for input.`;
+      }
+    }
+  });
+
+  if (invalidMsg) {
+    return { error: { message: invalidMsg } };
+  }
+
+  let evalCompiled: ReturnType<MathNode['compile']>;
+  try {
+    evalCompiled = ast.compile();
+  } catch (e) {
+    return { error: { message: e instanceof Error ? e.message : 'Unable to compile system rule.' } };
+  }
+
+  const builtins = getDomainBuiltins(domain);
+
+  return {
+    compiled: {
+      evaluate: (coord, xFn, accFn) => {
+        try {
+          const scope: Record<string, unknown> = {
+            ...builtins,
+            pi: Math.PI,
+            e: Math.E,
+            tau: 2 * Math.PI,
+            [varName]: coord,
+            x: (u: number) => (domain === 'dt' ? xFn(Math.round(u)) : xFn(u)),
+            acc: (u: number) => accFn(domain === 'dt' ? Math.round(u) : u),
+          };
+          const out = evalCompiled.evaluate(scope);
+          if (typeof out === 'number') return out;
+          if (typeof out === 'boolean') return out ? 1 : 0;
+          if (out && typeof out === 'object' && 're' in out) {
+            return Number((out as { re: number }).re);
+          }
+          return Number(out);
+        } catch {
+          return NaN;
+        }
+      },
+    },
+  };
+}
+
+function makeAccumulator(domain: SignalDomain, xFn: (u: number) => number): (u: number) => number {
+  if (domain === 'dt') {
+    return (nEnd: number) => {
+      const kEnd = Math.round(nEnd);
+      const kStart = -250;
+      if (kEnd < kStart) return 0;
+      let sum = 0;
+      for (let k = kStart; k <= kEnd; k++) {
+        sum += xFn(k);
+      }
+      return sum;
+    };
+  }
+  return (tEnd: number) => {
+    const tStart = -60;
+    if (tEnd <= tStart) return 0;
+    const steps = 240;
+    const dt = (tEnd - tStart) / steps;
+    let sum = 0;
+    for (let i = 0; i <= steps; i++) {
+      const w = i === 0 || i === steps ? 0.5 * dt : dt;
+      sum += w * xFn(tStart + i * dt);
+    }
+    return sum;
+  };
+}
+
+function evalSeries(
+  sys: CompiledSystem,
+  domain: SignalDomain,
+  coords: number[],
+  xFn: (u: number) => number
+): number[] {
+  const accFn = makeAccumulator(domain, xFn);
+  return coords.map((c) => sys.evaluate(c, xFn, accFn));
+}
+
+function maxArrayDiff(a: number[], b: number[]): { maxDiff: number; worstCoordIdx: number } {
+  let maxDiff = 0;
+  let worstIdx = 0;
+  for (let i = 0; i < a.length; i++) {
+    const va = a[i];
+    const vb = b[i];
+    if (!Number.isFinite(va) || !Number.isFinite(vb)) {
+      if (Number.isFinite(va) !== Number.isFinite(vb)) {
+        return { maxDiff: Infinity, worstCoordIdx: i };
+      }
+      continue;
+    }
+    const d = Math.abs(va - vb);
+    if (d > maxDiff) {
+      maxDiff = d;
+      worstIdx = i;
+    }
+  }
+  return { maxDiff, worstCoordIdx: worstIdx };
+}
+
+export function evaluateLtiSystem(config: LtiSystemConfig): LtiEvaluationResult {
+  const domain = config.domain;
+  const { compiled, error } = compileSystemRule(config.rule, domain);
+  const warnings: string[] = [];
+
+  const emptyProp = (key: LtiPropertyTab, label: string): PropertyCheckResult => ({
+    key,
+    label,
+    passed: false,
+    verdict: '—',
+    detail: '',
+    coords: [],
+    seriesALabel: '',
+    seriesA: [],
+    seriesBLabel: '',
+    seriesB: [],
+  });
+
+  if (error || !compiled) {
+    return {
+      config,
+      isLti: false,
+      properties: {
+        linearity: emptyProp('linearity', 'Linearity'),
+        'time-invariance': emptyProp('time-invariance', 'Time-Invariance'),
+        causality: emptyProp('causality', 'Causality'),
+        memory: emptyProp('memory', 'Memoryless'),
+        stability: emptyProp('stability', 'BIBO Stable'),
+      },
+      warnings,
+      error,
+    };
+  }
+
+  const coords =
+    domain === 'ct'
+      ? Array.from({ length: 161 }, (_, i) => -5 + (10 * i) / 160)
+      : Array.from({ length: 25 }, (_, i) => -8 + i);
+
+  // ---- 1. Linearity: T{alpha*x1 + beta*x2} == alpha*T{x1} + beta*T{x2} + zero-input T{0} == 0 ----
+  const x1 = (u: number) =>
+    domain === 'ct'
+      ? Math.abs(u) <= 2.5 ? Math.cos(0.9 * u) : 0
+      : u >= 0 && u <= 5 ? Math.cos(0.6 * u) : 0;
+  const x2 = (u: number) =>
+    domain === 'ct'
+      ? u >= -1 && u <= 3 ? 0.8 : 0
+      : u >= -2 && u <= 3 ? 0.8 : 0;
+  const alpha = 1.7;
+  const beta = -1.2;
+
+  const yComb = evalSeries(compiled, domain, coords, (u) => alpha * x1(u) + beta * x2(u));
+  const y1 = evalSeries(compiled, domain, coords, x1);
+  const y2 = evalSeries(compiled, domain, coords, x2);
+  const yLin = y1.map((v, i) => alpha * v + beta * y2[i]);
+  const yZero = evalSeries(compiled, domain, coords, () => 0);
+
+  const linDiff = maxArrayDiff(yComb, yLin);
+  const zeroDiff = maxArrayDiff(yZero, yZero.map(() => 0));
+  const linearityPassed = linDiff.maxDiff < 1e-4 && zeroDiff.maxDiff < 1e-4;
+
+  // Also show scaling check if additive constant tripped zero-input
+  const linearityDetail = linearityPassed
+    ? 'Superposition & zero-input scaling match T{αx₁ + βx₂} = αT{x₁} + βT{x₂} across probe waveforms.'
+    : zeroDiff.maxDiff >= 1e-4
+      ? `Zero input produced non-zero output (|T{0}| = ${zeroDiff.maxDiff.toFixed(3)}), violating additivity/homogeneity.`
+      : `T{αx₁ + βx₂} diverges from αT{x₁} + βT{x₂} by up to ${Number.isFinite(linDiff.maxDiff) ? linDiff.maxDiff.toFixed(3) : '∞'}.`;
+
+  // ---- 2. Time-Invariance: T{x(. - s)} == y(. - s) ----
+  const shift = domain === 'ct' ? config.shiftAmount || 2 : Math.round(config.shiftAmount || 3);
+  const pulseBase = (u: number) =>
+    domain === 'ct'
+      ? Math.exp(-u * u) * (u >= -0.5 ? 1 : 0.4)
+      : u >= 0 && u <= 4 ? 1 - 0.15 * u : 0;
+  const yShiftedIn = evalSeries(compiled, domain, coords, (u) => pulseBase(u - shift));
+  const shiftedEvalCoords = coords.map((c) => c - shift);
+  const yShiftedOut = evalSeries(compiled, domain, shiftedEvalCoords, pulseBase);
+  const tiDiff = maxArrayDiff(yShiftedIn, yShiftedOut);
+  const tiPassed = tiDiff.maxDiff < 1e-4;
+
+  // ---- 3. Causality: changing input strictly in future u > c* must NOT alter y(c*) ----
+  const cTests = domain === 'ct' ? [-2, -0.5, 0, 1, 2] : [-3, 0, 2, 4];
+  const zeroIn = () => 0;
+  let maxCausalLeak = 0;
+  let leakCenter = 0;
+  for (const cStar of cTests) {
+    const baseOut = compiled.evaluate(cStar, zeroIn, makeAccumulator(domain, zeroIn));
+    const eps = domain === 'ct' ? 0.05 : 1;
+    const futureProbes = [
+      (u: number) => (u >= cStar + eps - 1e-9 ? 1 : 0),
+      (u: number) => (u >= cStar + eps - 1e-9 ? Math.sin(1.37 * u) + 0.6 : 0),
+    ];
+    for (const futureIn of futureProbes) {
+      const pertOut = compiled.evaluate(cStar, futureIn, makeAccumulator(domain, futureIn));
+      const diff = Number.isFinite(baseOut) && Number.isFinite(pertOut)
+        ? Math.abs(pertOut - baseOut)
+        : Number.isFinite(baseOut) === Number.isFinite(pertOut) ? 0 : Infinity;
+      if (diff > maxCausalLeak) {
+        maxCausalLeak = diff;
+        leakCenter = cStar;
+      }
+    }
+  }
+  const causalPassed = maxCausalLeak < 1e-4;
+  // Visualize causality via step turning on AFTER 0 (turnOn = 1.5 CT / 2 DT) so x(2t), x(t+1), etc. jump visibly pre-arrival!
+  const turnOn = domain === 'ct' ? 1.5 : 2;
+  const causalInput = (u: number) => (u >= turnOn - 1e-9 ? 1 : 0);
+  const causalResp = evalSeries(compiled, domain, coords, causalInput);
+  const causalBase = evalSeries(compiled, domain, coords, zeroIn);
+
+  // ---- 4. Memorylessness: changing input away from c* (past or future) must NOT alter y(c*) ----
+  let maxMemoryLeak = 0;
+  for (const cStar of cTests) {
+    const memEps = domain === 'ct' ? 0.02 : 0.4;
+    const pointOnly = (u: number) => (Math.abs(u - cStar) <= memEps ? 0.7 : 0);
+    const pointOut = compiled.evaluate(cStar, pointOnly, makeAccumulator(domain, pointOnly));
+    const awayProbes = [
+      (u: number) => (Math.abs(u - cStar) <= memEps ? 0.7 : 1),
+      (u: number) => (Math.abs(u - cStar) <= memEps ? 0.7 : Math.cos(1.73 * u) + 0.4),
+    ];
+    for (const awayIn of awayProbes) {
+      const awayOut = compiled.evaluate(cStar, awayIn, makeAccumulator(domain, awayIn));
+      const diff = Number.isFinite(pointOut) && Number.isFinite(awayOut)
+        ? Math.abs(awayOut - pointOut)
+        : Number.isFinite(pointOut) === Number.isFinite(awayOut) ? 0 : Infinity;
+      if (diff > maxMemoryLeak) maxMemoryLeak = diff;
+    }
+  }
+  const memorylessPassed = maxMemoryLeak < 1e-4;
+  const memImpulse = (u: number) =>
+    domain === 'ct' ? (Math.abs(u) <= 0.25 ? 1 : 0) : Math.round(u) === 0 ? 1 : 0;
+  const memResp = evalSeries(compiled, domain, coords, memImpulse);
+  const memInSeries = coords.map(memImpulse);
+
+  // ---- 5. BIBO Stability: bounded inputs (|x| <= 1) over extended horizon ----
+  const stabCoords =
+    domain === 'ct'
+      ? Array.from({ length: 121 }, (_, i) => i * 1.2) // 0..144 s
+      : Array.from({ length: 121 }, (_, i) => i); // 0..120 samples
+  const boundedStep = (u: number) => (u >= 0 ? 1 : 0);
+  const boundedOsc = (u: number) => Math.cos(0.7 * u);
+  const boundedZeroCrossing = (u: number) => Math.sin(0.5 * u);
+
+  const sConst = evalSeries(compiled, domain, stabCoords, boundedStep);
+  const sOsc = evalSeries(compiled, domain, stabCoords, boundedOsc);
+  const sCross = evalSeries(compiled, domain, stabCoords, boundedZeroCrossing);
+
+  const checkGrowthOrNan = (arr: number[]) => {
+    let hasNan = false;
+    let firstQuarterMax = 0;
+    let lastQuarterMax = 0;
+    const q = Math.floor(arr.length / 4);
+    for (let i = 0; i < arr.length; i++) {
+      const v = Math.abs(arr[i]);
+      if (!Number.isFinite(v) || v > 1e6) {
+        hasNan = true;
+        break;
+      }
+      if (i > 2 && i < q + 5) firstQuarterMax = Math.max(firstQuarterMax, v);
+      if (i >= arr.length - q) lastQuarterMax = Math.max(lastQuarterMax, v);
+    }
+    const unboundedGrowth = lastQuarterMax > Math.max(15, firstQuarterMax * 2.4);
+    return { hasNan, unboundedGrowth, maxSeen: Math.max(firstQuarterMax, lastQuarterMax) };
+  };
+
+  const g1 = checkGrowthOrNan(sConst);
+  const g2 = checkGrowthOrNan(sOsc);
+  const g3 = checkGrowthOrNan(sCross);
+  const stabilityPassed =
+    !g1.hasNan && !g1.unboundedGrowth && !g2.hasNan && !g2.unboundedGrowth && !g3.hasNan && !g3.unboundedGrowth;
+
+  const isLti = linearityPassed && tiPassed;
+
+  return {
+    config,
+    isLti,
+    properties: {
+      linearity: {
+        key: 'linearity',
+        label: 'Linearity',
+        passed: linearityPassed,
+        verdict: linearityPassed ? 'Linear' : 'Nonlinear',
+        detail: linearityDetail,
+        coords,
+        seriesALabel: 'T{αx₁ + βx₂}',
+        seriesA: yComb,
+        seriesBLabel: 'αT{x₁} + βT{x₂}',
+        seriesB: yLin,
+      },
+      'time-invariance': {
+        key: 'time-invariance',
+        label: 'Time-Invariance',
+        passed: tiPassed,
+        verdict: tiPassed ? 'Time-Invariant' : 'Time-Varying',
+        detail: tiPassed
+          ? `Shifting the input by ${shift} shifts the output identically by ${shift} (max diff ≈ ${tiDiff.maxDiff.toExponential(1)}).`
+          : `Shifting input by ${shift} produces T{x(· − ${shift})} ≠ y(· − ${shift}) (mismatch ${Number.isFinite(tiDiff.maxDiff) ? tiDiff.maxDiff.toFixed(3) : '∞'}).`,
+        coords,
+        seriesALabel: `T{x(· − ${shift})}`,
+        seriesA: yShiftedIn,
+        seriesBLabel: `y(· − ${shift})`,
+        seriesB: yShiftedOut,
+      },
+      causality: {
+        key: 'causality',
+        label: 'Causality',
+        passed: causalPassed,
+        verdict: causalPassed ? 'Causal' : 'Non-Causal',
+        detail: causalPassed
+          ? 'No future input dependency detected; unit step turning on at 0 leaves outputs before 0 untouched.'
+          : `Detected future-input dependency: perturbing future samples shifted y(${leakCenter}) by ${Number.isFinite(maxCausalLeak) ? maxCausalLeak.toFixed(3) : '∞'} before the step arrived.`,
+        coords,
+        seriesALabel: 'T{u}',
+        seriesA: causalResp,
+        seriesBLabel: 'T{0} (zero input)',
+        seriesB: causalBase,
+        highlightCoord: turnOn,
+      },
+      memory: {
+        key: 'memory',
+        label: 'Memory',
+        passed: memorylessPassed,
+        verdict: memorylessPassed ? 'Memoryless' : 'Has Memory',
+        detail: memorylessPassed
+          ? 'Output depends strictly on the input sample at the exact current coordinate.'
+          : 'Output depends on past/future inputs away from the current coordinate (e.g. delays, differences, or accumulation).',
+        coords,
+        seriesALabel: 'Response to impulse at 0',
+        seriesA: memResp,
+        seriesBLabel: 'Impulse input at 0',
+        seriesB: memInSeries,
+      },
+      stability: {
+        key: 'stability',
+        label: 'BIBO Stability',
+        passed: stabilityPassed,
+        verdict: stabilityPassed ? 'BIBO Stable' : 'Unstable',
+        detail: stabilityPassed
+          ? 'All bounded probe inputs (|x| ≤ 1) across extended horizon produced bounded outputs.'
+          : g1.hasNan || g2.hasNan || g3.hasNan
+            ? 'Bounded inputs hit division by zero / singularity (NaN or ±∞)!'
+            : 'Bounded constant/oscillating input caused output amplitude to grow unboundedly over horizon!',
+        coords: stabCoords,
+        seriesALabel: 'y from bounded step x ≡ 1',
+        seriesA: sConst,
+        seriesBLabel: 'y from cos(0.7·u)',
+        seriesB: sOsc,
+      },
+    },
+    warnings,
+  };
+}

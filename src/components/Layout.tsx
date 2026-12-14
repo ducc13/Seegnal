@@ -29,7 +29,7 @@ export const SYLLABUS_MODULES: SyllabusModule[] = [
   {
     path: '/lab/lti',
     label: 'LTI Systems',
-    active: false,
+    active: true,
     summary: 'Test linearity, time-invariance, causality, and BIBO stability interactively.',
   },
   {
