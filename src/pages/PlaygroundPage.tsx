@@ -580,6 +580,9 @@ export function PlaygroundPage() {
               Send this signal to another module:
             </span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+              <button type="button" className="btn btn-sm" onClick={() => handleSendTo('/lab/signals', 'Signals')}>
+                CT / DT Signals <ArrowRight size={13} aria-hidden="true" />
+              </button>
               <button type="button" className="btn btn-sm" onClick={() => handleSendTo('/lab/convolution', 'Convolution')}>
                 Convolution <ArrowRight size={13} aria-hidden="true" />
               </button>

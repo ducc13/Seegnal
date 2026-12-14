@@ -39,9 +39,8 @@ Static web application deployed on GitHub Pages (`https://ducc13.github.io/Seegn
 
 ## Evidence on Hand
 
-- Working **Signal Playground** (`src/pages/PlaygroundPage.tsx`) with 7 curated CT/DT presets (with live sparkline chips), custom parameter sliders + scrubbable numbers, transform/combine tools, interactive crosshair readout, ghost trace & pen-draw animations, signal properties readout, PNG export, and shareable URL hash codec.
-- Working **Convolution Lab** (`src/pages/ConvolutionPage.tsx`) with CT/DT presets, custom `x` and `h` expressions, auto-fit play & integration windows, animated flip/shift/multiply/integrate visualization, analytical Dirac sifting, and handoff from Playground.
-- Passing Vitest unit tests (`src/test/`) verifying analytic math, expression parsing, signal evaluation/properties, and convolution identities.
+- All 10 syllabus modules live (`Signal Playground`, `CT / DT Signals`, `LTI Systems`, `Convolution`, `Fourier Series`, `CTFT`, `DTFT`, `DFT / FFT`, `Sampling`, and `Z-Transform`) sharing unified expression parsing, URL sharing, Light/Dark graph-paper theming, KaTeX notation, and interactive Plotly/SVG visualizations.
+- Passing Vitest unit tests (`src/test/`) across 11 suites (71 tests) verifying analytic math, parsing, signal decomposition, convolution identities, Fourier transforms/series, sampling/aliasing, LTI probes, and Z-Transform ROCs.
 
 ## Product Principles
 

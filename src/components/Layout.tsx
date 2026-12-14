@@ -23,7 +23,7 @@ export const SYLLABUS_MODULES: SyllabusModule[] = [
   {
     path: '/lab/signals',
     label: 'CT / DT Signals',
-    active: false,
+    active: true,
     summary: 'Elementary signals, even/odd decomposition, energy vs. power, and time transformations.',
   },
   {

@@ -2,7 +2,6 @@ import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-d
 import { Layout } from './components/Layout';
 import { SignalProvider } from './context/SignalContext';
 import { ThemeProvider } from './context/ThemeContext';
-import { ComingSoonPage } from './pages/ComingSoonPage';
 import { ConvolutionPage } from './pages/ConvolutionPage';
 import { CtftPage } from './pages/CtftPage';
 import { DftPage } from './pages/DftPage';
@@ -12,6 +11,7 @@ import { HomePage } from './pages/HomePage';
 import { LtiPage } from './pages/LtiPage';
 import { PlaygroundPage } from './pages/PlaygroundPage';
 import { SamplingPage } from './pages/SamplingPage';
+import { SignalsLabPage } from './pages/SignalsLabPage';
 import { ZTransformPage } from './pages/ZTransformPage';
 
 function HomeOrSharedSignalRedirect() {
@@ -39,15 +39,7 @@ export function App() {
               <Route path="/lab" element={<PlaygroundPage />} />
               <Route path="/playground" element={<LegacyLabRedirect target="/lab" />} />
 
-              <Route
-                path="/lab/signals"
-                element={
-                  <ComingSoonPage
-                    title="CT & DT Signals"
-                    description="Explore elementary signals, even/odd decomposition, energy vs. power, and time-scaling/shifting intuition."
-                  />
-                }
-              />
+              <Route path="/lab/signals" element={<SignalsLabPage />} />
               <Route path="/lab/lti" element={<LtiPage />} />
               <Route path="/lab/convolution" element={<ConvolutionPage />} />
               <Route path="/lab/fourier-series" element={<FourierSeriesPage />} />

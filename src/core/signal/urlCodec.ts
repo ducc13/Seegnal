@@ -12,6 +12,7 @@ import type { DtftConfig, DtftDisplayMode, DtftFreqUnit } from './dtft';
 import type { FourierSeriesConfig, SpectrumBasisMode } from './fourierSeries';
 import type { LtiPropertyTab, LtiSystemConfig } from './lti';
 import type { ReconstructionKind, SamplingConfig } from './sampling';
+import type { SignalsLabConfig, SignalsLabTab } from './signalsLab';
 import type { SignalDefinition, SignalParameter } from './types';
 import type { PoleZeroEntry, RocMode, ZTransformConfig } from './ztransform';
 
@@ -760,6 +761,86 @@ export function decodeLtiFromQuery(
         ...(typeof raw.s === 'number' && Number.isFinite(raw.s) ? { shiftAmount: raw.s } : {}),
       },
       ...(validTab(raw.t) ? { activeTab: raw.t } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
+interface EncodedSignalsLabPayload {
+  d: 'ct' | 'dt';
+  e: string;
+  hs?: number;
+  a?: number;
+  b?: number;
+  t?: SignalsLabTab;
+  p?: Array<{ n: string; v: number; mn: number; mx: number; st: number; l?: string }>;
+}
+
+export function encodeSignalsLabToQuery(
+  cfg: SignalsLabConfig,
+  tab?: SignalsLabTab
+): string {
+  const payload: EncodedSignalsLabPayload = {
+    d: cfg.domain,
+    e: cfg.expression,
+    hs: cfg.halfSpan,
+    a: cfg.scaleA,
+    b: cfg.shiftB,
+    ...(tab ? { t: tab } : {}),
+    p: cfg.params.map((p) => ({
+      n: p.name,
+      v: p.value,
+      mn: p.min,
+      mx: p.max,
+      st: p.step,
+      ...(p.label ? { l: p.label } : {}),
+    })),
+  };
+  return `siglab=${toBase64Url(JSON.stringify(payload))}`;
+}
+
+export function decodeSignalsLabFromQuery(
+  search: string
+): { config: Partial<SignalsLabConfig>; tab?: SignalsLabTab } | null {
+  try {
+    const query = search.startsWith('?') ? search.slice(1) : search;
+    const params = new URLSearchParams(query);
+    const encoded = params.get('siglab');
+    if (!encoded) return null;
+
+    const raw = JSON.parse(fromBase64Url(encoded)) as EncodedSignalsLabPayload;
+    if (!raw || (raw.d !== 'ct' && raw.d !== 'dt') || typeof raw.e !== 'string' || raw.e.length > MAX_EXPR_LENGTH) {
+      return null;
+    }
+
+    const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+    const validTab = (t: unknown): t is SignalsLabTab =>
+      t === 'even-odd' || t === 'transform' || t === 'energy-power';
+
+    const decodedParams: SignalParameter[] = Array.isArray(raw.p)
+      ? raw.p
+          .filter((item) => item && typeof item.n === 'string' && typeof item.v === 'number')
+          .map((item) => ({
+            name: item.n,
+            label: item.l,
+            value: item.v,
+            min: fin(item.mn) ? item.mn : -10,
+            max: fin(item.mx) ? item.mx : 10,
+            step: fin(item.st) && item.st > 0 ? item.st : 0.1,
+          }))
+      : [];
+
+    return {
+      config: {
+        domain: raw.d,
+        expression: raw.e,
+        ...(fin(raw.hs) && raw.hs > 0 ? { halfSpan: raw.hs } : {}),
+        ...(fin(raw.a) ? { scaleA: raw.a } : {}),
+        ...(fin(raw.b) ? { shiftB: raw.b } : {}),
+        params: decodedParams,
+      },
+      ...(validTab(raw.t) ? { tab: raw.t } : {}),
     };
   } catch {
     return null;
