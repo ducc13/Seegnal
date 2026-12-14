@@ -10,6 +10,7 @@ import { DtftPage } from './pages/DtftPage';
 import { HomePage } from './pages/HomePage';
 import { PlaygroundPage } from './pages/PlaygroundPage';
 import { SamplingPage } from './pages/SamplingPage';
+import { ZTransformPage } from './pages/ZTransformPage';
 
 function HomeOrSharedSignalRedirect() {
   const location = useLocation();
@@ -68,15 +69,7 @@ export function App() {
               <Route path="/lab/dtft" element={<DtftPage />} />
               <Route path="/lab/dft" element={<DftPage />} />
               <Route path="/lab/sampling" element={<SamplingPage />} />
-              <Route
-                path="/lab/z-transform"
-                element={
-                  <ComingSoonPage
-                    title="Z-Transform"
-                    description="Move poles and zeros on the z-plane and immediately see the impulse response and frequency response."
-                  />
-                }
-              />
+              <Route path="/lab/z-transform" element={<ZTransformPage />} />
 
               {/* Legacy module route redirects */}
               <Route path="/signals" element={<LegacyLabRedirect target="/lab/signals" />} />

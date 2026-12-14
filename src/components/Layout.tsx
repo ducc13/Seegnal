@@ -71,7 +71,7 @@ export const SYLLABUS_MODULES: SyllabusModule[] = [
   {
     path: '/lab/z-transform',
     label: 'Z-Transform',
-    active: false,
+    active: true,
     summary: 'Drag poles and zeros on the z-plane and watch stability and response change.',
   },
 ];

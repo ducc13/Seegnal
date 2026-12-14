@@ -1,0 +1,153 @@
+import { describe, expect, it } from 'vitest';
+import { decodeZTransformFromQuery, encodeZTransformToQuery } from '../core/signal/urlCodec';
+import {
+  Z_PRESETS,
+  createDefaultZTransformConfig,
+  evaluateZTransform,
+  type ZTransformConfig,
+} from '../core/signal/ztransform';
+
+describe('Z-Transform Engine & ROC Identities', () => {
+  it('evaluates 1st-order causal lowpass h[n] and unit-circle BIBO stability', () => {
+    const cfg: ZTransformConfig = {
+      ...createDefaultZTransformConfig(),
+      gain: 1,
+      zeros: [],
+      poles: [{ id: 'p1', re: 0.75, im: 0, conjugatePair: false }],
+      rocMode: 'causal',
+      nMin: -3,
+      nMax: 10,
+    };
+    const res = evaluateZTransform(cfg);
+    expect(res.isCausal).toBe(true);
+    expect(res.isBiboStable).toBe(true);
+    expect(res.rocInner).toBeCloseTo(0.75, 5);
+    expect(res.rocOuter).toBe(Infinity);
+
+    for (let i = 0; i < res.nValues.length; i++) {
+      const n = res.nValues[i];
+      const expected = n >= 0 ? Math.pow(0.75, n) : 0;
+      expect(res.hRe[i]).toBeCloseTo(expected, 6);
+      expect(Math.abs(res.hIm[i])).toBeLessThan(1e-8);
+    }
+
+    // |H(1)| = 1 / 0.25 = 4, |H(-1)| = 1 / 1.75
+    const dcIdx = res.omegaValues.findIndex((w) => Math.abs(w) < 1e-6);
+    expect(res.freqMag[dcIdx]).toBeCloseTo(4, 5);
+    expect(res.freqMag[0]).toBeCloseTo(1 / 1.75, 5);
+  });
+
+  it('switches the exact same pole p = 1.15 from unstable causal to stable anti-causal left-sided h[n]', () => {
+    const base = Z_PRESETS.find((p) => p.id === 'causal-vs-anticausal')!;
+    const causalRes = evaluateZTransform(base);
+    expect(causalRes.isBiboStable).toBe(false);
+    expect(causalRes.isCausal).toBe(true);
+    const n4Idx = causalRes.nValues.indexOf(4);
+    expect(causalRes.hRe[n4Idx]).toBeCloseTo(Math.pow(1.15, 4), 5);
+
+    const antiRes = evaluateZTransform({ ...base, rocMode: 'anticausal' });
+    expect(antiRes.isBiboStable).toBe(true);
+    expect(antiRes.isCausal).toBe(false);
+    expect(antiRes.rocOuter).toBeCloseTo(1.15, 5);
+    for (let i = 0; i < antiRes.nValues.length; i++) {
+      const n = antiRes.nValues[i];
+      const expected = n <= -1 ? -Math.pow(1.15, n) : 0;
+      expect(antiRes.hRe[i]).toBeCloseTo(expected, 5);
+    }
+  });
+
+  it('computes exact two-sided annular ROC impulse response matching Laurent series sum H(z)', () => {
+    const twoSided: ZTransformConfig = {
+      ...Z_PRESETS.find((p) => p.id === 'two-sided-annulus')!,
+      nMin: -40,
+      nMax: 40,
+    };
+    const res = evaluateZTransform(twoSided);
+    expect(res.isCausal).toBe(false);
+    expect(res.isBiboStable).toBe(true);
+    expect(res.rocInner).toBeCloseTo(0.55, 5);
+    expect(res.rocOuter).toBeCloseTo(1.6, 5);
+
+    // Verify sum_{n=-40}^{40} h[n] z^{-n} matches algebraic H(z) at z = 1.0 (inside 0.55 < |z| < 1.6)
+    let laurentSum = 0;
+    for (let i = 0; i < res.nValues.length; i++) {
+      laurentSum += res.hRe[i] * Math.pow(1.0, -res.nValues[i]);
+    }
+    // H(z) = (1 - 0*z^-1) / ((1 - 0.55 z^-1)(1 - 1.6 z^-1)); at z = 1 => 1 / (0.45 * -0.6)
+    const exactH1 = 1 / ((1 - 0.55) * (1 - 1.6));
+    expect(laurentSum).toBeCloseTo(exactH1, 5);
+  });
+
+  it('handles repeated multiplicity poles for both causal and anti-causal ROCs', () => {
+    const doubleCausal: ZTransformConfig = {
+      id: 'double-p',
+      name: 'Double Pole',
+      gain: 1,
+      zeros: [],
+      poles: [
+        { id: 'p1', re: 0.5, im: 0, conjugatePair: false },
+        { id: 'p2', re: 0.5, im: 0, conjugatePair: false },
+      ],
+      rocMode: 'causal',
+      rocRingIndex: 0,
+      nMin: -2,
+      nMax: 8,
+    };
+    const resC = evaluateZTransform(doubleCausal);
+    for (let i = 0; i < resC.nValues.length; i++) {
+      const n = resC.nValues[i];
+      const expected = n >= 0 ? (n + 1) * Math.pow(0.5, n) : 0;
+      expect(resC.hRe[i]).toBeCloseTo(expected, 5);
+    }
+
+    const doubleAnti: ZTransformConfig = {
+      ...doubleCausal,
+      poles: [
+        { id: 'p1', re: 2.0, im: 0, conjugatePair: false },
+        { id: 'p2', re: 2.0, im: 0, conjugatePair: false },
+      ],
+      rocMode: 'anticausal',
+      nMin: -8,
+      nMax: 2,
+    };
+    const resA = evaluateZTransform(doubleAnti);
+    expect(resA.isBiboStable).toBe(true);
+    for (let i = 0; i < resA.nValues.length; i++) {
+      const n = resA.nValues[i];
+      // Anti-causal double pole (1 - p z^-1)^-2 => +(-n - 1) p^n for n <= -2, 0 for n >= -1
+      const expected = n <= -2 ? (-n - 1) * Math.pow(2.0, n) : 0;
+      expect(resA.hRe[i]).toBeCloseTo(expected, 5);
+    }
+  });
+
+  it('evaluates FIR Moving Average zeros cleanly with exact finite taps and unit-circle nulls', () => {
+    const fir = Z_PRESETS.find((p) => p.id === 'fir-moving-avg')!;
+    const res = evaluateZTransform(fir);
+    expect(res.isFir).toBe(true);
+    expect(res.isBiboStable).toBe(true);
+    for (let i = 0; i < res.nValues.length; i++) {
+      const n = res.nValues[i];
+      const expected = n >= 0 && n <= 3 ? 0.25 : 0;
+      expect(res.hRe[i]).toBeCloseTo(expected, 6);
+    }
+    const piOver2Idx = res.omegaValues.reduce(
+      (b, w, idx) => (Math.abs(w - Math.PI / 2) < Math.abs(res.omegaValues[b] - Math.PI / 2) ? idx : b),
+      0
+    );
+    expect(res.freqMag[piOver2Idx]).toBeLessThan(0.02);
+  });
+
+  it('round-trips ZTransformConfig cleanly through the ?zt= URL codec', () => {
+    const preset = Z_PRESETS[1];
+    const query = encodeZTransformToQuery(preset, true);
+    expect(query.startsWith('zt=')).toBe(true);
+
+    const decoded = decodeZTransformFromQuery(`?${query}`);
+    expect(decoded).not.toBeNull();
+    expect(decoded?.config.gain).toBe(preset.gain);
+    expect(decoded?.config.poles?.length).toBe(preset.poles.length);
+    expect(decoded?.config.zeros?.length).toBe(preset.zeros.length);
+    expect(decoded?.config.rocMode).toBe(preset.rocMode);
+    expect(decoded?.showDb).toBe(true);
+  });
+});

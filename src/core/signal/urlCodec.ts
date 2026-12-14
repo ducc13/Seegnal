@@ -11,6 +11,7 @@ import {
 import type { DtftConfig, DtftDisplayMode, DtftFreqUnit } from './dtft';
 import type { ReconstructionKind, SamplingConfig } from './sampling';
 import type { SignalDefinition, SignalParameter } from './types';
+import type { PoleZeroEntry, RocMode, ZTransformConfig } from './ztransform';
 
 interface EncodedSignalPayload {
   d: 'ct' | 'dt';
@@ -557,6 +558,84 @@ export function decodeDtftFromQuery(
       ...(raw.dm === 'mag-phase' || raw.dm === 're-im' ? { displayMode: raw.dm } : {}),
       ...(typeof raw.an === 'boolean' ? { showAnalytic: raw.an } : {}),
       ...(typeof raw.dft === 'boolean' ? { showDftOverlay: raw.dft } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
+interface EncodedZPayload {
+  k: number;
+  z: Array<{ r: number; i: number; c?: boolean }>;
+  p: Array<{ r: number; i: number; c?: boolean }>;
+  rm: RocMode;
+  ri?: number;
+  n0?: number;
+  n1?: number;
+  db?: boolean;
+}
+
+export function encodeZTransformToQuery(cfg: ZTransformConfig, showDb?: boolean): string {
+  const payload: EncodedZPayload = {
+    k: cfg.gain,
+    z: cfg.zeros.map((e) => ({
+      r: Number(e.re.toFixed(4)),
+      i: Number(e.im.toFixed(4)),
+      ...(e.conjugatePair ? { c: true } : {}),
+    })),
+    p: cfg.poles.map((e) => ({
+      r: Number(e.re.toFixed(4)),
+      i: Number(e.im.toFixed(4)),
+      ...(e.conjugatePair ? { c: true } : {}),
+    })),
+    rm: cfg.rocMode,
+    ri: cfg.rocRingIndex,
+    n0: cfg.nMin,
+    n1: cfg.nMax,
+    ...(typeof showDb === 'boolean' ? { db: showDb } : {}),
+  };
+  return `zt=${toBase64Url(JSON.stringify(payload))}`;
+}
+
+export function decodeZTransformFromQuery(
+  search: string
+): { config: Partial<ZTransformConfig>; showDb?: boolean } | null {
+  try {
+    const query = search.startsWith('?') ? search.slice(1) : search;
+    const params = new URLSearchParams(query);
+    const encoded = params.get('zt');
+    if (!encoded) return null;
+
+    const raw = JSON.parse(fromBase64Url(encoded)) as EncodedZPayload;
+    if (!raw || typeof raw.k !== 'number' || !Array.isArray(raw.z) || !Array.isArray(raw.p)) {
+      return null;
+    }
+
+    const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+    const mapList = (list: EncodedZPayload['z'], prefix: string): PoleZeroEntry[] =>
+      list
+        .slice(0, 16)
+        .filter((e) => e && fin(e.r) && fin(e.i))
+        .map((e, idx) => ({
+          id: `${prefix}${idx + 1}`,
+          re: e.r,
+          im: e.i,
+          conjugatePair: Boolean(e.c),
+        }));
+
+    return {
+      config: {
+        gain: fin(raw.k) ? raw.k : 1,
+        zeros: mapList(raw.z, 'zz'),
+        poles: mapList(raw.p, 'zp'),
+        ...(raw.rm === 'causal' || raw.rm === 'anticausal' || raw.rm === 'two-sided'
+          ? { rocMode: raw.rm }
+          : {}),
+        ...(fin(raw.ri) ? { rocRingIndex: Math.max(0, Math.floor(raw.ri)) } : {}),
+        ...(fin(raw.n0) ? { nMin: Math.round(raw.n0) } : {}),
+        ...(fin(raw.n1) ? { nMax: Math.round(raw.n1) } : {}),
+      },
+      ...(typeof raw.db === 'boolean' ? { showDb: raw.db } : {}),
     };
   } catch {
     return null;

@@ -1,0 +1,657 @@
+import type { SignalMetadata } from './types';
+
+export type RocMode = 'causal' | 'anticausal' | 'two-sided';
+
+export interface PoleZeroEntry {
+  id: string;
+  re: number;
+  im: number;
+  conjugatePair: boolean;
+}
+
+export interface ExpandedRoot {
+  re: number;
+  im: number;
+  mag: number;
+  angle: number;
+}
+
+export interface ZTransformConfig {
+  id: string;
+  name: string;
+  gain: number;
+  zeros: PoleZeroEntry[];
+  poles: PoleZeroEntry[];
+  rocMode: RocMode;
+  /** Index i means ring r_sorted[i] < |z| < r_sorted[i + 1] when rocMode === 'two-sided' */
+  rocRingIndex: number;
+  nMin: number;
+  nMax: number;
+  metadata?: SignalMetadata;
+}
+
+export interface ZTransformResult {
+  config: ZTransformConfig;
+  expandedZeros: ExpandedRoot[];
+  expandedPoles: ExpandedRoot[];
+  /** Rational coefficients in powers of z^-1: H(z) = sum(b[k] z^-k) / sum(a[k] z^-k) */
+  numCoeffs: number[];
+  denCoeffs: number[];
+  rocInner: number;
+  rocOuter: number;
+  rocLabel: string;
+  availableRings: Array<{ inner: number; outer: number; label: string }>;
+  isUnitCircleInRoc: boolean;
+  isCausal: boolean;
+  isBiboStable: boolean;
+  isFir: boolean;
+  /** Distinct finite nonzero pole radii sorted ascending */
+  uniquePoleRadii: number[];
+  /** Unit-circle frequency evaluation over [-pi, pi] */
+  omegaValues: number[];
+  freqMag: number[];
+  freqMagDb: number[];
+  freqPhase: number[];
+  freqPhaseBreaks: number[];
+  /** Exact impulse response h[n] over [nMin, nMax] */
+  nValues: number[];
+  hRe: number[];
+  hIm: number[];
+  hIsComplex: boolean;
+  peakMag: number;
+  peakOmega: number;
+  warnings: string[];
+}
+
+export const Z_PRESETS: ZTransformConfig[] = [
+  {
+    id: 'first-order-lpf',
+    name: '1st-Order Lowpass',
+    gain: 1,
+    zeros: [{ id: 'z1', re: -0.9, im: 0, conjugatePair: false }],
+    poles: [{ id: 'p1', re: 0.75, im: 0, conjugatePair: false }],
+    rocMode: 'causal',
+    rocRingIndex: 0,
+    nMin: -4,
+    nMax: 24,
+    metadata: {
+      title: 'Single-Pole Causal Lowpass Filter',
+      latex: String.raw`H(z) = \frac{1 + 0.9\,z^{-1}}{1 - 0.75\,z^{-1}}, \qquad \text{ROC: } |z| > 0.75`,
+      whatsHappening:
+        'A pole at z = 0.75 boosts low frequencies near ω̂ = 0 (z = 1) while a zero near z = −1 attenuates high frequencies near ω̂ = ±π.',
+      why: 'Geometric distance from point e^{jω̂} on the unit circle to zeros shapes the numerator, while distance to poles sits in the denominator—so getting close to a pole creates a peak, and hitting a zero creates a dip!',
+      whatToNotice:
+        'Drag the pole past z = 1.0 across the unit circle: h[n] immediately switches from decaying to blowing up exponentially!',
+      misconception:
+        'A pole outside the unit circle (|p| > 1) does NOT automatically mean instability—if the system is anti-causal (|z| < |p|), it is left-sided and BIBO stable.',
+    },
+  },
+  {
+    id: 'resonant-bandpass',
+    name: 'Resonant Conjugate Pair',
+    gain: 1,
+    zeros: [
+      { id: 'z1', re: 1, im: 0, conjugatePair: false },
+      { id: 'z2', re: -1, im: 0, conjugatePair: false },
+    ],
+    poles: [{ id: 'p1', re: 0.44, im: 0.7621, conjugatePair: true }],
+    rocMode: 'causal',
+    rocRingIndex: 0,
+    nMin: -4,
+    nMax: 32,
+    metadata: {
+      title: 'Complex-Conjugate Poles → Resonance & Ringing',
+      latex: String.raw`p_{1,2} = r\,e^{\pm j\pi/3} \;(r = 0.88), \quad z = \pm 1 \implies \text{Bandpass at } \hat{\omega} = \pm \frac{\pi}{3}`,
+      whatsHappening:
+        'A conjugate pole pair at radius r = 0.88 and angle ±π/3 creates a tall resonant passband peak near ω̂ = ±1.05 rad/sample, while zeros at ±1 force exact DC and Nyquist nulls.',
+      why: 'Conjugate poles combine as 2·A·r^n cos(ω₀n + φ)u[n] in the impulse response—the closer r gets to 1, the sharper the spectral peak and the longer h[n] rings.',
+      whatToNotice:
+        'Drag either pole radially toward |z| = 1 (without changing angle): watch the resonant peak skyrocket and the h[n] oscillations persist longer!',
+      misconception:
+        'Real-coefficient systems MUST keep non-real poles and zeros in complex-conjugate mirror pairs above and below the real axis.',
+    },
+  },
+  {
+    id: 'notch-filter',
+    name: 'Unit-Circle Notch Filter',
+    gain: 1,
+    zeros: [{ id: 'z1', re: 0, im: 1, conjugatePair: true }],
+    poles: [{ id: 'p1', re: 0, im: 0.82, conjugatePair: true }],
+    rocMode: 'causal',
+    rocRingIndex: 0,
+    nMin: -4,
+    nMax: 28,
+    metadata: {
+      title: 'IIR Notch Filter (Zero on Unit Circle + Backing Pole)',
+      latex: String.raw`H(z) = \frac{1 + z^{-2}}{1 + 0.6724\,z^{-2}}, \qquad H(e^{\pm j\pi/2}) = 0`,
+      whatsHappening:
+        'Zeros placed directly on the unit circle at e^{±jπ/2} completely eliminate ω̂ = ±π/2, while conjugate poles right behind them at r = 0.82 keep the gain nearly flat at 1 everywhere else.',
+      why: 'A bare zero carves a wide U-shaped valley across neighboring frequencies; backing it radially with a pole cancels that attenuation everywhere except right at the notch frequency.',
+      whatToNotice:
+        'Check Fig. 2 in Linear vs dB mode: |H(e^{jω̂})| plunges sharply to −∞ dB right at ω̂ = ±π/2 while recovering quickly on both sides.',
+      misconception:
+        'Only zeros on |z| = 1 produce exact total nulls; poles on |z| = 1 violate BIBO stability because their denominator hits zero!',
+    },
+  },
+  {
+    id: 'causal-vs-anticausal',
+    name: 'Unstable vs Anti-Causal',
+    gain: 1,
+    zeros: [],
+    poles: [{ id: 'p1', re: 1.15, im: 0, conjugatePair: false }],
+    rocMode: 'causal',
+    rocRingIndex: 0,
+    nMin: -18,
+    nMax: 18,
+    metadata: {
+      title: 'Same Pole at z = 1.15, Opposite Causality & Stability',
+      latex: String.raw`H(z) = \frac{1}{1 - 1.15\,z^{-1}} \implies \begin{cases} |z|>1.15:\; 1.15^n u[n] \text{ (unstable)}\\ |z|<1.15:\; -1.15^n u[-n-1] \text{ (stable)} \end{cases}`,
+      whatsHappening:
+        'With a single pole at z = 1.15 (outside the unit circle), choosing a causal ROC (|z| > 1.15) produces an exploding causal sequence, while switching to Anti-Causal ROC (|z| < 1.15) includes |z| = 1 and yields a decaying left-sided signal.',
+      why: 'Algebraic H(z) alone never fixes h[n] uniquely—you MUST also specify the Region of Convergence, and BIBO stability holds if and only if the unit circle |z| = 1 lies inside the ROC.',
+      whatToNotice:
+        'Click the ROC toggle from "Causal (|z| > r_max)" to "Anti-Causal (|z| < r_min)": Fig. 1 shading flips inside |z| = 1.15, the status badge flips to BIBO Stable, and h[n] flips to the left side!',
+      misconception:
+        'Poles at |z| > 1 are only unstable if the system is required to be causal.',
+    },
+  },
+  {
+    id: 'two-sided-annulus',
+    name: 'Two-Sided Annular ROC',
+    gain: 1,
+    zeros: [{ id: 'z1', re: 0, im: 0, conjugatePair: false }],
+    poles: [
+      { id: 'p1', re: 0.55, im: 0, conjugatePair: false },
+      { id: 'p2', re: 1.6, im: 0, conjugatePair: false },
+    ],
+    rocMode: 'two-sided',
+    rocRingIndex: 0,
+    nMin: -14,
+    nMax: 14,
+    metadata: {
+      title: 'Two-Sided System with Annular ROC (r₁ < |z| < r₂)',
+      latex: String.raw`\text{ROC: } 0.55 < |z| < 1.6 \ni \{|z| = 1\} \implies \text{BIBO Stable, Non-Causal}`,
+      whatsHappening:
+        'Two poles at z = 0.55 and z = 1.6 divide the z-plane into three possible ROCs; picking the middle ring 0.55 < |z| < 1.6 encloses the unit circle and gives a stable two-sided impulse response.',
+      why: 'The inner pole (|p| = 0.55 < 1) contributes a causal decaying tail (n ≥ 0) while the outer pole (|p| = 1.6 > 1) contributes an anti-causal decaying tail (n ≤ −1).',
+      whatToNotice:
+        'Compare all three ROC modes on this exact pole pair: Causal blows up for n > 0, Anti-Causal blows up for n < 0, and ONLY the Two-Sided ring stays bounded everywhere!',
+      misconception:
+        'A stable non-causal two-sided ROC cannot exist unless at least one pole sits inside |z| < 1 and another sits outside |z| > 1.',
+    },
+  },
+  {
+    id: 'fir-moving-avg',
+    name: 'FIR Moving Average (All-Zero)',
+    gain: 0.25,
+    zeros: [
+      { id: 'z1', re: -1, im: 0, conjugatePair: false },
+      { id: 'z2', re: 0, im: 1, conjugatePair: true },
+    ],
+    poles: [],
+    rocMode: 'causal',
+    rocRingIndex: 0,
+    nMin: -4,
+    nMax: 12,
+    metadata: {
+      title: '4-Point Moving Average (All-Zero FIR Filter)',
+      latex: String.raw`H(z) = \tfrac{1}{4}(1 + z^{-1} + z^{-2} + z^{-3}) = \tfrac{1}{4}\frac{(1+z^{-1})(1+z^{-2})}{1}`,
+      whatsHappening:
+        'Three zeros placed evenly at the 4th roots of unity (excluding z = 1) create a 4-tap finite impulse response h[n] = {0.25, 0.25, 0.25, 0.25} with trivial poles only at z = 0.',
+      why: 'Because all non-trivial poles vanish (no feedback denominator), FIR filters converge on the entire plane |z| > 0 and are unconditionally BIBO stable.',
+      whatToNotice:
+        'Inspect h[n] in Fig. 3: exact 4 equal stems then identically zero forever, giving linear phase across each passband lobe in Fig. 2.',
+      misconception:
+        'Having "no poles listed" doesn’t mean zero poles exist—by powers of z^{-1}, an M-th order causal FIR filter places M implicit trivial poles right at the origin z = 0.',
+    },
+  },
+];
+
+export function createDefaultZTransformConfig(): ZTransformConfig {
+  return structuredClone(Z_PRESETS[0]);
+}
+
+interface Cpx {
+  re: number;
+  im: number;
+}
+
+const C0: Cpx = { re: 0, im: 0 };
+const C1: Cpx = { re: 1, im: 0 };
+
+function cAdd(a: Cpx, b: Cpx): Cpx {
+  return { re: a.re + b.re, im: a.im + b.im };
+}
+
+function cSub(a: Cpx, b: Cpx): Cpx {
+  return { re: a.re - b.re, im: a.im - b.im };
+}
+
+function cMul(a: Cpx, b: Cpx): Cpx {
+  return { re: a.re * b.re - a.im * b.im, im: a.re * b.im + a.im * b.re };
+}
+
+function cDiv(a: Cpx, b: Cpx): Cpx {
+  const den = b.re * b.re + b.im * b.im;
+  if (den < 1e-28) return { re: NaN, im: NaN };
+  return { re: (a.re * b.re + a.im * b.im) / den, im: (a.im * b.re - a.re * b.im) / den };
+}
+
+function cScale(a: Cpx, s: number): Cpx {
+  return { re: a.re * s, im: a.im * s };
+}
+
+function cPowInt(base: Cpx, exp: number): Cpx {
+  if (exp === 0) return C1;
+  if (exp < 0) return cDiv(C1, cPowInt(base, -exp));
+  let res = C1;
+  let b = base;
+  let e = exp;
+  while (e > 0) {
+    if (e & 1) res = cMul(res, b);
+    b = cMul(b, b);
+    e >>= 1;
+  }
+  return res;
+}
+
+function binom(n: number, k: number): number {
+  if (k < 0 || k > n) return 0;
+  if (k === 0 || k === n) return 1;
+  const kk = Math.min(k, n - k);
+  let res = 1;
+  for (let i = 1; i <= kk; i++) {
+    res = (res * (n - kk + i)) / i;
+  }
+  return res;
+}
+
+export function expandRoots(entries: PoleZeroEntry[]): ExpandedRoot[] {
+  const out: ExpandedRoot[] = [];
+  for (const e of entries) {
+    const mag = Math.hypot(e.re, e.im);
+    out.push({ re: e.re, im: e.im, mag, angle: Math.atan2(e.im, e.re) });
+    if (e.conjugatePair && Math.abs(e.im) > 1e-6) {
+      out.push({ re: e.re, im: -e.im, mag, angle: Math.atan2(-e.im, e.re) });
+    }
+  }
+  return out;
+}
+
+/** Multiply polynomial P(w) = prod (1 - root_i * w), where w = z^-1 */
+function polyFromRoots(roots: ExpandedRoot[]): Cpx[] {
+  let poly: Cpx[] = [C1];
+  for (const r of roots) {
+    const next = new Array<Cpx>(poly.length + 1).fill(C0);
+    for (let i = 0; i < poly.length; i++) {
+      next[i] = cAdd(next[i], poly[i]);
+      next[i + 1] = cSub(next[i + 1], cMul(poly[i], { re: r.re, im: r.im }));
+    }
+    poly = next;
+  }
+  return poly;
+}
+
+function evalPoly(poly: Cpx[], w: Cpx): Cpx {
+  let acc = C0;
+  for (let i = poly.length - 1; i >= 0; i--) {
+    acc = cAdd(cMul(acc, w), poly[i]);
+  }
+  return acc;
+}
+
+/** Complex Gaussian elimination solving A x = b for small Vandermonde / partial-fraction systems */
+function solveComplexLinearSystem(A: Cpx[][], b: Cpx[]): Cpx[] | null {
+  const n = b.length;
+  if (n === 0) return [];
+  const M = A.map((row, r) => [...row.map((c) => ({ ...c })), { ...b[r] }]);
+
+  for (let col = 0; col < n; col++) {
+    let bestRow = col;
+    let bestMag = Math.hypot(M[col][col].re, M[col][col].im);
+    for (let r = col + 1; r < n; r++) {
+      const m = Math.hypot(M[r][col].re, M[r][col].im);
+      if (m > bestMag) {
+        bestMag = m;
+        bestRow = r;
+      }
+    }
+    if (bestMag < 1e-13) return null;
+    if (bestRow !== col) {
+      const tmp = M[col];
+      M[col] = M[bestRow];
+      M[bestRow] = tmp;
+    }
+
+    const pivot = M[col][col];
+    for (let c = col; c <= n; c++) {
+      M[col][c] = cDiv(M[col][c], pivot);
+    }
+
+    for (let r = 0; r < n; r++) {
+      if (r === col) continue;
+      const factor = M[r][col];
+      if (Math.hypot(factor.re, factor.im) < 1e-15) continue;
+      for (let c = col; c <= n; c++) {
+        M[r][c] = cSub(M[r][c], cMul(factor, M[col][c]));
+      }
+    }
+  }
+
+  return M.map((row) => row[n]);
+}
+
+function fmtR(r: number): string {
+  if (!Number.isFinite(r)) return '∞';
+  return Number(r.toFixed(3)).toString();
+}
+
+export function evaluateZTransform(config: ZTransformConfig): ZTransformResult {
+  const expandedZeros = expandRoots(config.zeros);
+  const expandedPoles = expandRoots(config.poles);
+  const warnings: string[] = [];
+
+  // Separate finite nonzero poles from trivial origin poles (p = 0 contributes pure z^-1 causal/anti? Wait: 1/(1 - 0*z^-1) = 1!)
+  // Wait: a pole literally at p = 0 cancels or sits as a pure delay factor? In H(z) = prod(1 - z_i z^-1)/prod(1 - p_j z^-1),
+  // a pole entry at p = 0 has (1 - 0*z^-1) = 1 (no pole at finite nonzero z; all poles are at 0 anyway!).
+  // Warn cleanly if user placed a pole at exact origin z = 0 since (1 - 0 z^-1) = 1 adds no denominator pole!
+  const nonzeroPoles = expandedPoles.filter((p) => p.mag > 1e-6);
+  if (nonzeroPoles.length < expandedPoles.length) {
+    warnings.push(
+      'Poles at z = 0 contribute trivial factor (1 − 0·z⁻¹) = 1 and shift causality rather than creating unstable modes.'
+    );
+  }
+
+  // Polynomial coefficients in w = z^-1
+  const rawNumC = polyFromRoots(expandedZeros).map((c) => cScale(c, config.gain));
+  const rawDenC = polyFromRoots(nonzeroPoles);
+  const numCoeffs = rawNumC.map((c) => c.re);
+  const denCoeffs = rawDenC.map((c) => c.re);
+  const isFir = nonzeroPoles.length === 0;
+
+  // Unique pole radii (clustered within 1e-4)
+  const sortedRadii = [...nonzeroPoles].map((p) => p.mag).sort((a, b) => a - b);
+  const uniquePoleRadii: number[] = [];
+  for (const r of sortedRadii) {
+    if (uniquePoleRadii.length === 0 || Math.abs(r - uniquePoleRadii[uniquePoleRadii.length - 1]) > 1e-4) {
+      uniquePoleRadii.push(r);
+    }
+  }
+
+  // Available annular two-sided rings between consecutive distinct pole radii
+  const availableRings: Array<{ inner: number; outer: number; label: string }> = [];
+  for (let i = 0; i + 1 < uniquePoleRadii.length; i++) {
+    availableRings.push({
+      inner: uniquePoleRadii[i],
+      outer: uniquePoleRadii[i + 1],
+      label: `${fmtR(uniquePoleRadii[i])} < |z| < ${fmtR(uniquePoleRadii[i + 1])}`,
+    });
+  }
+
+  // Compute ROC bounds [rocInner, rocOuter]
+  let rocInner = 0;
+  let rocOuter = Infinity;
+  let effectiveMode: RocMode = config.rocMode;
+  if (effectiveMode === 'two-sided' && availableRings.length === 0) {
+    effectiveMode = 'causal';
+    warnings.push(
+      'An annular (two-sided) ROC requires at least two distinct nonzero pole radii; showing Causal ROC instead.'
+    );
+  }
+
+  if (effectiveMode === 'causal') {
+    rocInner = uniquePoleRadii.length > 0 ? uniquePoleRadii[uniquePoleRadii.length - 1] : 0;
+    rocOuter = Infinity;
+  } else if (effectiveMode === 'anticausal') {
+    rocInner = 0;
+    rocOuter = uniquePoleRadii.length > 0 ? uniquePoleRadii[0] : Infinity;
+  } else {
+    const idx = Math.max(0, Math.min(availableRings.length - 1, config.rocRingIndex));
+    rocInner = availableRings[idx].inner;
+    rocOuter = availableRings[idx].outer;
+  }
+
+  const rocLabel =
+    rocOuter === Infinity
+      ? rocInner === 0
+        ? '|z| > 0 (Entire z-plane except 0)'
+        : `|z| > ${fmtR(rocInner)}`
+      : rocInner === 0
+        ? `|z| < ${fmtR(rocOuter)}`
+        : `${fmtR(rocInner)} < |z| < ${fmtR(rocOuter)}`;
+
+  const isUnitCircleInRoc = rocInner < 1 - 1e-6 && rocOuter > 1 + 1e-6;
+  const isCausal = effectiveMode === 'causal';
+  const isBiboStable = isUnitCircleInRoc;
+
+  if (!isBiboStable) {
+    const onBoundary = Math.abs(rocInner - 1) <= 1e-3 || Math.abs(rocOuter - 1) <= 1e-3;
+    warnings.push(
+      onBoundary
+        ? 'A pole sits directly on the unit circle |z| = 1 — system is NOT BIBO stable (marginally unstable / oscillatory).'
+        : 'The unit circle |z| = 1 lies outside the active ROC — system is NOT BIBO stable (h[n] grows unboundedly) and |H(e^{jω̂})| is algebraic only.'
+    );
+  }
+
+  // ---- Unit-circle frequency evaluation over [-pi, pi] ----
+  const nFreq = 601;
+  const omegaValues = new Array<number>(nFreq);
+  const freqMag = new Array<number>(nFreq);
+  const freqMagDb = new Array<number>(nFreq);
+  const freqPhase = new Array<number>(nFreq);
+  const freqPhaseBreaks: number[] = [];
+  const dW = (2 * Math.PI) / (nFreq - 1);
+
+  let peakMag = 0;
+  let peakOmega = 0;
+  const freqRe = new Array<number>(nFreq);
+  const freqIm = new Array<number>(nFreq);
+
+  for (let k = 0; k < nFreq; k++) {
+    const w = k === nFreq - 1 ? Math.PI : -Math.PI + k * dW;
+    omegaValues[k] = w;
+    // Evaluate z = e^{jw} directly via rational product H(z) = gain * prod(1 - z_i * e^{-jw}) / prod(1 - p_j * e^{-jw})
+    const ejNegW: Cpx = { re: Math.cos(w), im: -Math.sin(w) };
+    let num: Cpx = { re: config.gain, im: 0 };
+    for (const z of expandedZeros) {
+      num = cMul(num, cSub(C1, cMul({ re: z.re, im: z.im }, ejNegW)));
+    }
+    let den: Cpx = C1;
+    for (const p of nonzeroPoles) {
+      den = cMul(den, cSub(C1, cMul({ re: p.re, im: p.im }, ejNegW)));
+    }
+    const hVal = cDiv(num, den);
+    freqRe[k] = hVal.re;
+    freqIm[k] = hVal.im;
+    const m = Number.isFinite(hVal.re) && Number.isFinite(hVal.im) ? Math.hypot(hVal.re, hVal.im) : NaN;
+    freqMag[k] = m;
+    if (Number.isFinite(m) && m > peakMag) {
+      peakMag = m;
+      peakOmega = w;
+    }
+  }
+
+  const refFloor = Math.max(1e-12, peakMag * 1e-5);
+  const magFloor = Math.max(1e-6, peakMag * 5e-4);
+  for (let k = 0; k < nFreq; k++) {
+    const m = freqMag[k];
+    freqMagDb[k] = Number.isFinite(m) ? 20 * Math.log10(Math.max(m, refFloor)) : NaN;
+    if (!Number.isFinite(m) || m < magFloor) {
+      freqPhase[k] = NaN;
+      continue;
+    }
+    const cleanIm = Math.abs(freqIm[k]) <= Math.max(1e-9, m * 1e-6) ? 0 : freqIm[k];
+    const cleanRe = Math.abs(freqRe[k]) <= Math.max(1e-9, m * 1e-6) ? 0 : freqRe[k];
+    const ph = Math.atan2(cleanIm, cleanRe);
+    freqPhase[k] = ph;
+    if (k > 0 && Number.isFinite(freqPhase[k - 1]) && Math.abs(ph - freqPhase[k - 1]) > 1.45 * Math.PI) {
+      freqPhaseBreaks.push(k);
+    }
+  }
+
+  // ---- Exact Impulse Response h[n] over [nMin, nMax] ----
+  const nLo = Math.round(Math.min(config.nMin, config.nMax));
+  const nHi = Math.round(Math.max(config.nMin, config.nMax));
+  const count = Math.min(2001, nHi - nLo + 1);
+  const nValues = new Array<number>(count);
+  const hRe = new Array<number>(count).fill(0);
+  const hIm = new Array<number>(count).fill(0);
+  for (let i = 0; i < count; i++) nValues[i] = nLo + i;
+
+  if (isFir) {
+    // Pure FIR polynomial H(z) = sum_{d=0}^{M} rawNumC[d] * z^{-d} -> exact finite taps at n = d
+    for (let i = 0; i < count; i++) {
+      const n = nValues[i];
+      if (n >= 0 && n < rawNumC.length) {
+        hRe[i] = rawNumC[n].re;
+        hIm[i] = rawNumC[n].im;
+      }
+    }
+  } else {
+    // Step A: Long division in w = z^-1: B(w) / A(w) = Q(w) + R(w) / A(w)
+    const M = rawNumC.length - 1;
+    const N = rawDenC.length - 1; // >= 1
+    const rem = rawNumC.map((c) => ({ ...c }));
+    const degDiff = M - N;
+    const quotient = degDiff >= 0 ? new Array<Cpx>(degDiff + 1).fill(C0) : [];
+
+    for (let qIdx = degDiff; qIdx >= 0; qIdx--) {
+      // Eliminate highest w^{N + qIdx} term from rem
+      const leadCoeff = cDiv(rem[N + qIdx], rawDenC[N]);
+      quotient[qIdx] = leadCoeff;
+      for (let d = 0; d <= N; d++) {
+        rem[qIdx + d] = cSub(rem[qIdx + d], cMul(leadCoeff, rawDenC[d]));
+      }
+    }
+    const remReduced = rem.slice(0, N); // deg < N
+
+    // Group nonzero poles into distinct pole clusters (multiplicity >= 1)
+    const poleGroups: Array<{ pole: Cpx; mult: number; mag: number }> = [];
+    for (const p of nonzeroPoles) {
+      const existing = poleGroups.find((g) => Math.hypot(g.pole.re - p.re, g.pole.im - p.im) < 1e-4);
+      if (existing) {
+        existing.mult += 1;
+      } else {
+        poleGroups.push({ pole: { re: p.re, im: p.im }, mult: 1, mag: p.mag });
+      }
+    }
+
+    // Solve R(w) / A(w) = sum_{g} sum_{m=1}^{g.mult} C_{g,m} / (1 - p_g * w)^m over N complex collocation points
+    const basisCols: Array<{ pole: Cpx; mult: number; isRightSided: boolean }> = [];
+    for (const g of poleGroups) {
+      // Strictly inside rocInner => right-sided causal; strictly outside rocOuter => left-sided anti-causal
+      const isRightSided = g.mag <= rocInner + 1e-6;
+      for (let m = 1; m <= g.mult; m++) {
+        basisCols.push({ pole: g.pole, mult: m, isRightSided });
+      }
+    }
+
+    let pfCoeffs: Cpx[] | null = null;
+    if (basisCols.length === N && N > 0) {
+      // Pick radius away from all inverse poles 1/p_g
+      const maxInv = Math.max(1, ...poleGroups.map((g) => 1 / Math.max(1e-3, g.mag)));
+      const probeR = 0.23 / maxInv;
+      const mat: Cpx[][] = [];
+      const rhs: Cpx[] = [];
+      for (let r = 0; r < N; r++) {
+        const theta = (2 * Math.PI * r) / N + 0.137;
+        const w = { re: probeR * Math.cos(theta), im: probeR * Math.sin(theta) };
+        const aVal = evalPoly(rawDenC, w);
+        const rVal = evalPoly(remReduced, w);
+        rhs.push(cDiv(rVal, aVal));
+        const row: Cpx[] = [];
+        for (const col of basisCols) {
+          const factor = cSub(C1, cMul(col.pole, w));
+          row.push(cDiv(C1, cPowInt(factor, col.mult)));
+        }
+        mat.push(row);
+      }
+      pfCoeffs = solveComplexLinearSystem(mat, rhs);
+    }
+
+    if (pfCoeffs) {
+      for (let i = 0; i < count; i++) {
+        const n = nValues[i];
+        let acc = C0;
+        if (n >= 0 && n < quotient.length) {
+          acc = cAdd(acc, quotient[n]);
+        }
+        for (let b = 0; b < basisCols.length; b++) {
+          const coeff = pfCoeffs[b];
+          const { pole, mult, isRightSided } = basisCols[b];
+          if (isRightSided) {
+            if (n >= 0) {
+              const weight = binom(n + mult - 1, mult - 1);
+              const term = cScale(cMul(coeff, cPowInt(pole, n)), weight);
+              acc = cAdd(acc, term);
+            }
+          } else {
+            if (n <= -mult) {
+              const sign = mult % 2 === 1 ? -1 : 1;
+              const weight = sign * binom(-n - 1, mult - 1);
+              const term = cScale(cMul(coeff, cPowInt(pole, n)), weight);
+              acc = cAdd(acc, term);
+            }
+          }
+        }
+        hRe[i] = Number.isFinite(acc.re) ? acc.re : 0;
+        hIm[i] = Number.isFinite(acc.im) ? acc.im : 0;
+      }
+    } else if (isCausal) {
+      // Fallback exact causal recurrence from difference equation if collocation ever fails
+      const lenPos = Math.max(0, nHi + 1);
+      const posH = new Array<Cpx>(lenPos).fill(C0);
+      for (let n = 0; n < lenPos; n++) {
+        let s = n < rawNumC.length ? rawNumC[n] : C0;
+        for (let k = 1; k < rawDenC.length && k <= n; k++) {
+          s = cSub(s, cMul(rawDenC[k], posH[n - k]));
+        }
+        posH[n] = s;
+      }
+      for (let i = 0; i < count; i++) {
+        const n = nValues[i];
+        if (n >= 0 && n < lenPos) {
+          hRe[i] = posH[n].re;
+          hIm[i] = posH[n].im;
+        }
+      }
+    }
+  }
+
+  let hIsComplex = false;
+  for (let i = 0; i < count; i++) {
+    if (Math.abs(hIm[i]) > 1e-7) {
+      hIsComplex = true;
+      break;
+    }
+  }
+
+  return {
+    config,
+    expandedZeros,
+    expandedPoles,
+    numCoeffs,
+    denCoeffs,
+    rocInner,
+    rocOuter,
+    rocLabel,
+    availableRings,
+    isUnitCircleInRoc,
+    isCausal,
+    isBiboStable,
+    isFir,
+    uniquePoleRadii,
+    omegaValues,
+    freqMag,
+    freqMagDb,
+    freqPhase,
+    freqPhaseBreaks,
+    nValues,
+    hRe,
+    hIm,
+    hIsComplex,
+    peakMag,
+    peakOmega,
+    warnings,
+  };
+}
