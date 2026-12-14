@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <style>
+    .bg { fill: #f3f2ee; stroke: #d5dedc; }
+    .grid { stroke: #dfe6e4; }
+    .axis { stroke: #1f2430; stroke-opacity: 0.25; }
+    .wave { stroke: #1d4e89; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #1a1c1e; stroke: #393e43; }
+      .grid { stroke: #2e3236; }
+      .axis { stroke: #e8e6e0; stroke-opacity: 0.28; }
+      .wave { stroke: #76b1eb; }
+    }
+  </style>
+  <rect class="bg" x="1" y="1" width="30" height="30" rx="7" stroke-width="1.5" />
+  <path class="grid" d="M10.5 2V30M21.5 2V30M2 10.5H30M2 21.5H30" stroke-width="1" />
+  <line class="axis" x1="4" y1="16" x2="28" y2="16" stroke-width="1.1" stroke-linecap="round" />
+  <path
+    class="wave"
+    d="M5 16 C8.6 6, 12.4 6, 16 16 C19.6 26, 23.4 26, 27 16"
+    stroke-width="2.6"
+    stroke-linecap="round"
+  />
+</svg>
