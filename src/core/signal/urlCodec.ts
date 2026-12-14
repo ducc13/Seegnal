@@ -9,6 +9,7 @@ import {
   type WindowKind,
 } from './dft';
 import type { DtftConfig, DtftDisplayMode, DtftFreqUnit } from './dtft';
+import type { FourierSeriesConfig, SpectrumBasisMode } from './fourierSeries';
 import type { ReconstructionKind, SamplingConfig } from './sampling';
 import type { SignalDefinition, SignalParameter } from './types';
 import type { PoleZeroEntry, RocMode, ZTransformConfig } from './ztransform';
@@ -636,6 +637,83 @@ export function decodeZTransformFromQuery(
         ...(fin(raw.n1) ? { nMax: Math.round(raw.n1) } : {}),
       },
       ...(typeof raw.db === 'boolean' ? { showDb: raw.db } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
+interface EncodedFourierSeriesPayload {
+  e: string;
+  T?: number;
+  t0?: number;
+  N?: number;
+  cy?: number;
+  bm?: SpectrumBasisMode;
+  p?: Array<{ n: string; v: number; mn: number; mx: number; st: number; l?: string }>;
+}
+
+export function encodeFourierSeriesToQuery(
+  cfg: FourierSeriesConfig,
+  basisMode?: SpectrumBasisMode
+): string {
+  const payload: EncodedFourierSeriesPayload = {
+    e: cfg.expression,
+    T: cfg.period,
+    t0: cfg.tStart,
+    N: cfg.harmonics,
+    cy: cfg.displayPeriods,
+    ...(basisMode ? { bm: basisMode } : {}),
+    p: cfg.params.map((p) => ({
+      n: p.name,
+      v: p.value,
+      mn: p.min,
+      mx: p.max,
+      st: p.step,
+      ...(p.label ? { l: p.label } : {}),
+    })),
+  };
+  return `fser=${toBase64Url(JSON.stringify(payload))}`;
+}
+
+export function decodeFourierSeriesFromQuery(
+  search: string
+): { config: Partial<FourierSeriesConfig>; basisMode?: SpectrumBasisMode } | null {
+  try {
+    const query = search.startsWith('?') ? search.slice(1) : search;
+    const params = new URLSearchParams(query);
+    const encoded = params.get('fser');
+    if (!encoded) return null;
+
+    const raw = JSON.parse(fromBase64Url(encoded)) as EncodedFourierSeriesPayload;
+    if (!raw || typeof raw.e !== 'string' || raw.e.length > MAX_EXPR_LENGTH) {
+      return null;
+    }
+
+    const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+    const decodedParams: SignalParameter[] = Array.isArray(raw.p)
+      ? raw.p
+          .filter((item) => item && typeof item.n === 'string' && typeof item.v === 'number')
+          .map((item) => ({
+            name: item.n,
+            label: item.l,
+            value: item.v,
+            min: fin(item.mn) ? item.mn : -10,
+            max: fin(item.mx) ? item.mx : 10,
+            step: fin(item.st) && item.st > 0 ? item.st : 0.1,
+          }))
+      : [];
+
+    return {
+      config: {
+        expression: raw.e,
+        ...(fin(raw.T) && raw.T > 0 ? { period: raw.T } : {}),
+        ...(fin(raw.t0) ? { tStart: raw.t0 } : {}),
+        ...(fin(raw.N) ? { harmonics: Math.max(1, Math.min(60, Math.round(raw.N))) } : {}),
+        ...(fin(raw.cy) ? { displayPeriods: Math.max(1, Math.min(6, Math.round(raw.cy))) } : {}),
+        params: decodedParams,
+      },
+      ...(raw.bm === 'complex' || raw.bm === 'trig' ? { basisMode: raw.bm } : {}),
     };
   } catch {
     return null;

@@ -41,7 +41,7 @@ export const SYLLABUS_MODULES: SyllabusModule[] = [
   {
     path: '/lab/fourier-series',
     label: 'Fourier Series',
-    active: false,
+    active: true,
     summary: 'Synthesize periodic signals harmonic by harmonic and inspect Gibbs phenomenon.',
   },
   {

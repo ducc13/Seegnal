@@ -7,6 +7,7 @@ import { ConvolutionPage } from './pages/ConvolutionPage';
 import { CtftPage } from './pages/CtftPage';
 import { DftPage } from './pages/DftPage';
 import { DtftPage } from './pages/DtftPage';
+import { FourierSeriesPage } from './pages/FourierSeriesPage';
 import { HomePage } from './pages/HomePage';
 import { PlaygroundPage } from './pages/PlaygroundPage';
 import { SamplingPage } from './pages/SamplingPage';
@@ -56,15 +57,7 @@ export function App() {
                 }
               />
               <Route path="/lab/convolution" element={<ConvolutionPage />} />
-              <Route
-                path="/lab/fourier-series"
-                element={
-                  <ComingSoonPage
-                    title="Fourier Series"
-                    description="Build periodic waveforms harmonic-by-harmonic and watch Gibbs phenomenon appear."
-                  />
-                }
-              />
+              <Route path="/lab/fourier-series" element={<FourierSeriesPage />} />
               <Route path="/lab/ctft" element={<CtftPage />} />
               <Route path="/lab/dtft" element={<DtftPage />} />
               <Route path="/lab/dft" element={<DftPage />} />
