@@ -219,19 +219,23 @@ export function Layout({ children }: { children: ReactNode }) {
                     </NavLink>
                   ))}
 
-                  <div className="modules-popover-divider" />
-                  <div className="modules-popover-group-label">Upcoming syllabus modules</div>
-                  {upcomingModules.map((mod) => (
-                    <NavLink
-                      key={mod.path}
-                      to={mod.path}
-                      role="menuitem"
-                      className={({ isActive }) => `modules-popover-item${isActive ? ' active' : ''}`}
-                    >
-                      <span>{mod.label}</span>
-                      <span className="soon-badge">coming soon</span>
-                    </NavLink>
-                  ))}
+                  {upcomingModules.length > 0 && (
+                    <>
+                      <div className="modules-popover-divider" />
+                      <div className="modules-popover-group-label">Upcoming syllabus modules</div>
+                      {upcomingModules.map((mod) => (
+                        <NavLink
+                          key={mod.path}
+                          to={mod.path}
+                          role="menuitem"
+                          className={({ isActive }) => `modules-popover-item${isActive ? ' active' : ''}`}
+                        >
+                          <span>{mod.label}</span>
+                          <span className="soon-badge">coming soon</span>
+                        </NavLink>
+                      ))}
+                    </>
+                  )}
                 </div>
               )}
             </div>

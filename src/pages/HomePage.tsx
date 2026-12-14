@@ -1,34 +1,9 @@
 import { Link } from 'react-router-dom';
-import {
-  Activity,
-  ArrowRight,
-  AudioWaveform,
-  BarChart3,
-  BookOpen,
-  Compass,
-  Cpu,
-  GitBranch,
-  Layers,
-  Radio,
-  Sliders,
-  Terminal,
-} from 'lucide-react';
+import { ArrowRight, BookOpen, Compass, Sliders, Terminal } from 'lucide-react';
 import { EquationBlock } from '../components/EquationBlock';
 import { HarmonicSynthDemo } from '../components/HarmonicSynthDemo';
 import { SYLLABUS_MODULES } from '../components/Layout';
 import { MarginNote } from '../components/MarginNote';
-
-const MODULE_ICONS: Record<string, typeof Activity> = {
-  '/lab/signals': Activity,
-  '/lab/lti': GitBranch,
-  '/lab/convolution': Layers,
-  '/lab/fourier-series': AudioWaveform,
-  '/lab/ctft': Radio,
-  '/lab/dtft': BarChart3,
-  '/lab/dft': BarChart3,
-  '/lab/sampling': Activity,
-  '/lab/z-transform': Cpu,
-};
 
 export function HomePage() {
   return (
@@ -120,7 +95,7 @@ export function HomePage() {
           </h2>
           <p className="section-lead">
             Built around a typical university Signals &amp; Systems sequence. Signals you build in the Playground carry
-            forward into each module as it ships.
+            forward into every module.
           </p>
 
           <div className="syllabus-ledger">
@@ -161,53 +136,6 @@ export function HomePage() {
                 </span>
               </Link>
             ))}
-
-            <div className="syllabus-grid">
-              {SYLLABUS_MODULES.filter((m) => !m.active).map((mod, idx) => {
-                const Icon = MODULE_ICONS[mod.path] || Activity;
-                const activeCount = SYLLABUS_MODULES.filter((m) => m.active).length;
-                return (
-                  <Link key={mod.path} to={mod.path} className="syllabus-row">
-                    <div>
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '0.5rem',
-                          marginBottom: '0.45rem',
-                        }}
-                      >
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
-                          <span className="mono" style={{ fontSize: '0.74rem', color: 'var(--ink-muted)' }}>
-                            § {String(idx + activeCount).padStart(2, '0')}
-                          </span>
-                          <Icon size={16} style={{ color: 'var(--pen-input)', flexShrink: 0 }} aria-hidden="true" />
-                          <h3 style={{ margin: 0, fontSize: '1.04rem', fontWeight: 600 }}>{mod.label}</h3>
-                        </span>
-                        <span className="soon-badge">Coming soon</span>
-                      </div>
-                      <p style={{ margin: 0, fontSize: '0.94rem', color: 'var(--ink-secondary)' }}>{mod.summary}</p>
-                    </div>
-
-                    <span
-                      className="ui-sans"
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.35rem',
-                        fontSize: '0.86rem',
-                        fontWeight: 500,
-                        color: 'var(--ink-muted)',
-                      }}
-                    >
-                      Preview module
-                      <ArrowRight size={14} aria-hidden="true" />
-                    </span>
-                  </Link>
-                );
-              })}
-            </div>
           </div>
         </div>
       </section>

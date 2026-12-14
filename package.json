@@ -2,7 +2,7 @@
   "name": "seegnal",
   "private": true,
   "version": "0.1.0",
-  "description": "See your signals. An interactive Signals & Systems learning site.",
+  "description": "See your signals! An interactive, 100% client-side Signals & Systems learning lab.",
   "type": "module",
   "scripts": {
     "dev": "vite",

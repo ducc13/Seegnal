@@ -20,7 +20,7 @@ A 100% client-side, open-source interactive signal lab built by a student—no a
 
 ## Operating Context
 
-Static web application deployed on GitHub Pages (`https://ducc13.github.io/Seegnal/`) using `HashRouter` (`#/` homepage, `#/lab` Signal Playground and future modules), supporting shareable URL-encoded signals (`?s=...`), dark and light themes, and mobile + desktop study sessions.
+Static web application deployed on GitHub Pages (`https://ducc13.github.io/Seegnal/`) using `HashRouter` (`#/` homepage and `#/lab/*` interactive modules), supporting shareable URL-encoded signals (`?s=...`), light and dark themes, and mobile + desktop study sessions.
 
 ## Capabilities and Constraints
 
@@ -28,7 +28,7 @@ Static web application deployed on GitHub Pages (`https://ducc13.github.io/Seegn
 - Single shared `SignalDefinition` / `EvaluatedSignal` data model consumed and emitted by every module.
 - Expression length cap (`500` chars) and sample count cap (`16,384` points) explained clearly in the UI.
 - Strict mathematical rules per `AGENTS.md`: normalized `sinc(t)`, CT `u(0) = 0.5` vs DT `u[0] = 1`, symbolic Dirac `δ(t)` arrows, `null` line breaks at jump discontinuities, stem plots for DT, line plots for CT.
-- Unfinished syllabus modules must be labeled honestly as "coming soon".
+- Any future unfinished syllabus modules must be labeled honestly as "coming soon".
 
 ## Brand Commitments
 
@@ -52,6 +52,6 @@ Static web application deployed on GitHub Pages (`https://ducc13.github.io/Seegn
 ## Accessibility & Inclusion
 
 - Keyboard-navigable controls with visible focus rings.
-- High-contrast dark (default) and light palettes meeting WCAG AA contrast.
+- High-contrast light (default graph-paper) and dark (graphite) palettes meeting WCAG AA contrast.
 - Respects `prefers-reduced-motion` with static fallbacks for all motion/canvas visuals.
 - Mobile-native ergonomics: `>= 44px` touch targets, `16px+` mobile inputs (no focus zoom), `100dvh`/`100svh` layout safety, and text/equation alternatives alongside plots.
