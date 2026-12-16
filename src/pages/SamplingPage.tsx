@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Copy, Plus, Send, Trash2 } from 'lucide-react';
+import { Check, Copy, Plus, Send, Square, Trash2, Volume2 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { MarginNote } from '../components/MarginNote';
 import { PresetBar } from '../components/PresetBar';
@@ -8,6 +8,12 @@ import { SamplingPlots } from '../components/SamplingPlots';
 import { ScrubNumber } from '../components/ScrubNumber';
 import { TeachingPanel } from '../components/TeachingPanel';
 import { useSignalContext } from '../context/SignalContext';
+import {
+  computeRecommendedTimeScale,
+  estimateDominantHz,
+  playSynthesizedAudio,
+  stopAudioPlayback,
+} from '../core/audio/synthPlayback';
 import { MAX_EXPR_LENGTH, MAX_SAMPLES } from '../core/math/conventions';
 import {
   SAMPLING_PRESETS,
@@ -61,6 +67,10 @@ export function SamplingPage() {
   const [showStems, setShowStems] = useState(true);
   const [handoffNotice, setHandoffNotice] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [playingTrack, setPlayingTrack] = useState<'original' | 'reconstructed' | null>(null);
+  const [audioStatus, setAudioStatus] = useState<string | null>(null);
+
+  useEffect(() => () => stopAudioPlayback(), []);
 
   const [tMinStr, setTMinStr] = useState(() => String(SAMPLING_PRESETS[0].tMin));
   const [tMaxStr, setTMaxStr] = useState(() => String(SAMPLING_PRESETS[0].tMax));
@@ -209,6 +219,43 @@ export function SamplingPage() {
       metadata: undefined,
     });
     navigate('/lab');
+  };
+
+  const sharedAudioScale = useMemo(() => {
+    const estHz = estimateDominantHz(result.tValues, result.xRe, 'ct');
+    return computeRecommendedTimeScale(estHz, config.sampleRate);
+  }, [result.tValues, result.xRe, config.sampleRate]);
+
+  const handleToggleSamplingAudio = async (track: 'original' | 'reconstructed') => {
+    if (playingTrack === track) {
+      stopAudioPlayback();
+      setPlayingTrack(null);
+      setAudioStatus(null);
+      return;
+    }
+    const samples = track === 'original' ? result.xRe : result.xHatRe;
+    const res = await playSynthesizedAudio(
+      {
+        xValues: result.tValues,
+        samples,
+        domain: 'ct',
+        forcedTimeScale: sharedAudioScale,
+      },
+      () => {
+        setPlayingTrack(null);
+        setAudioStatus(null);
+      }
+    );
+    if (res.started) {
+      setPlayingTrack(track);
+      const scaleDesc = res.timeScale === 1 ? '1× real-time' : `${res.timeScale}× time-scaled`;
+      setAudioStatus(
+        `${track === 'original' ? 'Original x(t)' : 'Reconstructed x̂(t)'} · ${scaleDesc}`
+      );
+    } else {
+      setPlayingTrack(null);
+      setAudioStatus(res.error ?? 'Unable to play audio.');
+    }
   };
 
   const fsSliderMax = Math.max(24, Math.ceil(config.sampleRate * 1.5));
@@ -595,6 +642,60 @@ export function SamplingPage() {
             showStems={showStems}
             onShowStemsChange={setShowStems}
           />
+
+          <div
+            className="notebook-sheet ui-sans"
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.7rem',
+              padding: '0.75rem 1rem',
+            }}
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.12rem' }}>
+              <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--ink)' }}>
+                Hear aliasing A/B comparison
+              </span>
+              <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
+                {audioStatus ??
+                  (sharedAudioScale === 1
+                    ? 'Plays at 1× real-time sample speed'
+                    : `Plays both signals at locked ${sharedAudioScale}× speed so f / fs pitch ratios stay exact`)}
+              </span>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                aria-pressed={playingTrack === 'original'}
+                disabled={Boolean(result.error) || result.xRe.length < 2}
+                onClick={() => handleToggleSamplingAudio('original')}
+              >
+                {playingTrack === 'original' ? (
+                  <Square size={13} aria-hidden="true" />
+                ) : (
+                  <Volume2 size={14} aria-hidden="true" />
+                )}
+                {playingTrack === 'original' ? 'Stop original' : 'Hear original x(t)'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                aria-pressed={playingTrack === 'reconstructed'}
+                disabled={Boolean(result.error) || result.xHatRe.length < 2}
+                onClick={() => handleToggleSamplingAudio('reconstructed')}
+              >
+                {playingTrack === 'reconstructed' ? (
+                  <Square size={13} aria-hidden="true" />
+                ) : (
+                  <Volume2 size={14} aria-hidden="true" />
+                )}
+                {playingTrack === 'reconstructed' ? 'Stop reconstructed' : 'Hear reconstructed x̂(t)'}
+              </button>
+            </div>
+          </div>
 
           <TeachingPanel metadata={config.metadata ?? fallbackMeta} />
         </div>

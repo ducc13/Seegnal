@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, Check, Copy, Plus, Send, Sliders, Trash2 } from 'lucide-react';
+import { ArrowRight, Check, Copy, Plus, Send, Sliders, Square, Trash2, Volume2 } from 'lucide-react';
 import { MarginNote } from '../components/MarginNote';
 import { PresetBar } from '../components/PresetBar';
 import { PresetSparkline } from '../components/PresetSparkline';
@@ -8,6 +8,7 @@ import { ScrubNumber } from '../components/ScrubNumber';
 import { SignalPlot } from '../components/SignalPlot';
 import { TeachingPanel } from '../components/TeachingPanel';
 import { useSignalContext } from '../context/SignalContext';
+import { playSynthesizedAudio, stopAudioPlayback } from '../core/audio/synthPlayback';
 import { MAX_EXPR_LENGTH, MAX_SAMPLES } from '../core/math/conventions';
 import { evaluateSignal } from '../core/signal/evaluate';
 import { combineExpressions, transformExpression, type CombineOp } from '../core/signal/operations';
@@ -25,6 +26,10 @@ export function PlaygroundPage() {
 
   const [complexMode, setComplexMode] = useState<'re-im' | 'mag-phase'>('re-im');
   const [copiedLink, setCopiedLink] = useState(false);
+  const [playingAudio, setPlayingAudio] = useState(false);
+  const [audioNotice, setAudioNotice] = useState<string | null>(null);
+
+  useEffect(() => () => stopAudioPlayback(), []);
 
   const [tfAmp, setTfAmp] = useState('1');
   const [tfScale, setTfScale] = useState('1');
@@ -148,6 +153,34 @@ export function PlaygroundPage() {
     navigate(path);
   };
 
+  const handleToggleAudio = async () => {
+    if (playingAudio) {
+      stopAudioPlayback();
+      setPlayingAudio(false);
+      setAudioNotice(null);
+      return;
+    }
+    const res = await playSynthesizedAudio(
+      {
+        xValues: evaluated.xValues,
+        samples: evaluated.re,
+        domain: activeSignal.domain,
+      },
+      () => {
+        setPlayingAudio(false);
+        setAudioNotice(null);
+      }
+    );
+    if (res.started) {
+      setPlayingAudio(true);
+      const scaleText = res.timeScale === 1 ? '1× real-time' : `${res.timeScale}× into audible range`;
+      setAudioNotice(`Playing waveform (${scaleText})`);
+    } else {
+      setPlayingAudio(false);
+      setAudioNotice(res.error ?? 'Could not play waveform.');
+    }
+  };
+
   const chips = activeSignal.domain === 'ct' ? QUICK_CHIPS_CT : QUICK_CHIPS_DT;
 
   return (
@@ -159,14 +192,27 @@ export function PlaygroundPage() {
         </span>
       </div>
 
-      {/* Top Toolbar: Live Sparkline Presets + Share */}
+      {/* Top Toolbar: Live Sparkline Presets + Audio + Share */}
       <PresetBar
         ariaLabel="Signal presets"
         actions={
-          <button type="button" className="btn btn-sm" onClick={handleCopyShareLink}>
-            {copiedLink ? <Check size={14} style={{ color: 'var(--success-text)' }} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-            {copiedLink ? 'Copied link!' : 'Share link'}
-          </button>
+          <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={handleToggleAudio}
+              aria-pressed={playingAudio}
+              disabled={Boolean(evaluated.error) || evaluated.re.length < 2}
+              title={audioNotice ?? 'Hear synthesized waveform via Web Audio API'}
+            >
+              {playingAudio ? <Square size={13} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
+              {playingAudio ? 'Stop audio' : 'Listen'}
+            </button>
+            <button type="button" className="btn btn-sm" onClick={handleCopyShareLink}>
+              {copiedLink ? <Check size={14} style={{ color: 'var(--success-text)' }} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+              {copiedLink ? 'Copied link!' : 'Share link'}
+            </button>
+          </div>
         }
       >
         {SIGNAL_PRESETS.map((preset) => {
@@ -557,6 +603,35 @@ export function PlaygroundPage() {
 
         {/* Plot & Teaching Column */}
         <div className="lab-plot-col">
+          {audioNotice && (
+            <div
+              className="notebook-sheet ui-sans"
+              role="status"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.6rem',
+                padding: '0.55rem 0.9rem',
+                fontSize: '0.84rem',
+                color: 'var(--ink-secondary)',
+              }}
+            >
+              <span className="mono">{audioNotice}</span>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  stopAudioPlayback();
+                  setPlayingAudio(false);
+                  setAudioNotice(null);
+                }}
+              >
+                {playingAudio ? 'Stop' : 'Dismiss'}
+              </button>
+            </div>
+          )}
+
           <SignalPlot
             evaluated={evaluated}
             complexMode={complexMode}
