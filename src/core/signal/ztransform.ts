@@ -915,3 +915,182 @@ export function zTransformToSignalExpr(result: ZTransformResult): { expression: 
   }
   return { expression: terms.join(''), isExact: isFir && terms.length < 18 };
 }
+
+/** Parses comma- or whitespace-separated finite polynomial coefficients (e.g. "1, -1.2, 0.72"). */
+export function parsePolynomialCoeffList(raw: string): { coeffs?: number[]; error?: string } {
+  const cleaned = raw.replace(/[[\]()]/g, ' ').trim();
+  if (!cleaned) {
+    return { error: 'Enter comma- or space-separated numbers (e.g. 1, -1.2, 0.72).' };
+  }
+  const tokens = cleaned.split(/[\s,;]+/).filter(Boolean);
+  if (tokens.length > 9) {
+    return { error: 'Up to 9 coefficients (8th-order polynomial) are supported.' };
+  }
+  const coeffs: number[] = [];
+  for (const tok of tokens) {
+    const val = Number(tok);
+    if (!Number.isFinite(val)) {
+      return { error: `Invalid number "${tok}".` };
+    }
+    coeffs.push(val);
+  }
+  return { coeffs };
+}
+
+/** Finds all roots of c[0]*z^K + c[1]*z^(K-1) + ... + c[K] = 0 via Durand–Kerner. */
+export function findPolynomialRoots(coeffs: number[], kind: 'pole' | 'zero'): PoleZeroEntry[] {
+  // Trim trailing zero coefficients (trivial z = 0 roots vanish in 1 - r z^-1)
+  let end = coeffs.length - 1;
+  while (end > 0 && Math.abs(coeffs[end]) < 1e-12) end--;
+  if (end <= 0 || Math.abs(coeffs[0]) < 1e-12) return [];
+
+  const deg = end;
+  const monic = coeffs.slice(0, deg + 1).map((v) => v / coeffs[0]);
+
+  if (deg === 1) {
+    return [
+      {
+        id: `${kind[0]}c-1`,
+        re: roundRootCoord(-monic[1]),
+        im: 0,
+        conjugatePair: false,
+      },
+    ];
+  }
+
+  // Cauchy radius estimate for initial asymmetric guesses on a circle
+  let radiusBound = 1;
+  for (let i = 1; i < monic.length; i++) {
+    radiusBound = Math.max(radiusBound, Math.pow(Math.abs(monic[i]) + 0.25, 1 / i));
+  }
+  const rInit = Math.min(2.5, Math.max(0.45, radiusBound * 0.7));
+  const roots: Cpx[] = Array.from({ length: deg }, (_, k) => {
+    const ang = (2 * Math.PI * k) / deg + 0.193;
+    return { re: rInit * Math.cos(ang), im: rInit * Math.sin(ang) };
+  });
+
+  const evalMonic = (z: Cpx): Cpx => {
+    let acc: Cpx = { re: 1, im: 0 };
+    for (let i = 1; i < monic.length; i++) {
+      acc = cAdd(cMul(acc, z), { re: monic[i], im: 0 });
+    }
+    return acc;
+  };
+
+  for (let iter = 0; iter < 240; iter++) {
+    let maxStep = 0;
+    for (let i = 0; i < deg; i++) {
+      let denom: Cpx = { re: 1, im: 0 };
+      for (let j = 0; j < deg; j++) {
+        if (i === j) continue;
+        const diff = cSub(roots[i], roots[j]);
+        denom = cMul(denom, diff);
+      }
+      const step = cDiv(evalMonic(roots[i]), denom);
+      if (!Number.isFinite(step.re) || !Number.isFinite(step.im)) continue;
+      roots[i] = cSub(roots[i], step);
+      maxStep = Math.max(maxStep, Math.hypot(step.re, step.im));
+    }
+    if (maxStep < 1e-12) break;
+  }
+
+  // Group into real entries and upper-half conjugate pairs
+  const used = new Array<boolean>(deg).fill(false);
+  const out: PoleZeroEntry[] = [];
+  const tag = kind === 'pole' ? 'pc' : 'zc';
+  let seq = 1;
+
+  for (let i = 0; i < deg; i++) {
+    if (used[i]) continue;
+    const ri = roots[i];
+    if (Math.abs(ri.im) < 5e-4) {
+      used[i] = true;
+      out.push({
+        id: `${tag}-${seq++}`,
+        re: roundRootCoord(ri.re),
+        im: 0,
+        conjugatePair: false,
+      });
+      continue;
+    }
+
+    // Match closest conjugate partner
+    let bestJ = -1;
+    let bestDist = Infinity;
+    for (let j = i + 1; j < deg; j++) {
+      if (used[j]) continue;
+      const dist = Math.hypot(roots[j].re - ri.re, roots[j].im + ri.im);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestJ = j;
+      }
+    }
+
+    if (bestJ !== -1 && bestDist < 1e-2) {
+      used[i] = true;
+      used[bestJ] = true;
+      out.push({
+        id: `${tag}-${seq++}`,
+        re: roundRootCoord((ri.re + roots[bestJ].re) / 2),
+        im: roundRootCoord(Math.abs(ri.im - roots[bestJ].im) / 2),
+        conjugatePair: true,
+      });
+    } else {
+      used[i] = true;
+      out.push({
+        id: `${tag}-${seq++}`,
+        re: roundRootCoord(ri.re),
+        im: roundRootCoord(ri.im),
+        conjugatePair: false,
+      });
+    }
+  }
+
+  return out;
+}
+
+/** Converts normalized difference-equation coefficients B(z)/A(z) into ZTransformConfig. */
+export function polyCoeffsToZTransform(opts: {
+  bRaw: string;
+  aRaw: string;
+  rocMode: RocMode;
+  rocRingIndex: number;
+  nMin: number;
+  nMax: number;
+}): { config?: ZTransformConfig; error?: string } {
+  const bParsed = parsePolynomialCoeffList(opts.bRaw);
+  if (bParsed.error || !bParsed.coeffs) {
+    return { error: `Numerator b: ${bParsed.error ?? 'invalid input'}` };
+  }
+  const aParsed = parsePolynomialCoeffList(opts.aRaw);
+  if (aParsed.error || !aParsed.coeffs) {
+    return { error: `Denominator a: ${aParsed.error ?? 'invalid input'}` };
+  }
+
+  const b = bParsed.coeffs;
+  const a = aParsed.coeffs;
+  if (Math.abs(a[0]) < 1e-12) {
+    return { error: 'Leading denominator coefficient a[0] must be non-zero.' };
+  }
+  if (Math.abs(b[0]) < 1e-12) {
+    return { error: 'Leading numerator coefficient b[0] must be non-zero in (1 - r z⁻¹) root form.' };
+  }
+
+  const gain = Number((b[0] / a[0]).toFixed(5));
+  const zeros = findPolynomialRoots(b, 'zero');
+  const poles = findPolynomialRoots(a, 'pole');
+
+  return {
+    config: {
+      id: 'from-coeffs',
+      name: 'Custom B(z)/A(z)',
+      gain,
+      zeros,
+      poles,
+      rocMode: opts.rocMode,
+      rocRingIndex: opts.rocRingIndex,
+      nMin: opts.nMin,
+      nMax: opts.nMax,
+    },
+  };
+}

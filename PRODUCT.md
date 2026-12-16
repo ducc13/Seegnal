@@ -39,8 +39,8 @@ Static web application deployed on GitHub Pages (`https://ducc13.github.io/Seegn
 
 ## Evidence on Hand
 
-- All 10 syllabus modules live (`Signal Playground`, `CT / DT Signals`, `LTI Systems`, `Convolution`, `Fourier Series`, `CTFT`, `DTFT`, `DFT / FFT`, `Sampling`, and `Z-Transform`) sharing unified expression parsing, URL sharing, Light/Dark graph-paper theming, KaTeX notation, and interactive Plotly/SVG visualizations.
-- Passing Vitest unit tests (`src/test/`) across 11 suites (71 tests) verifying analytic math, parsing, signal decomposition, convolution identities, Fourier transforms/series, sampling/aliasing, LTI probes, and Z-Transform ROCs.
+- All 10 syllabus modules live (`Signal Playground`, `CT / DT Signals`, `LTI Systems`, `Convolution`, `Fourier Series`, `CTFT`, `DTFT`, `DFT / FFT`, `Sampling`, and `Z-Transform`) sharing unified expression parsing, URL sharing, cross-module handoffs, Light/Dark graph-paper theming, KaTeX notation, Web Audio waveform/aliasing synthesis, and interactive Plotly/SVG visualizations.
+- Passing Vitest unit tests (`src/test/`) across 12 suites (76 tests) verifying analytic math, parsing, signal decomposition, convolution identities, Fourier transforms/series, sampling/aliasing, LTI probes, Z-Transform ROCs & polynomial root solving, and audio synthesis.
 
 ## Product Principles
 

@@ -14,6 +14,7 @@ import {
   Z_PRESETS,
   createDefaultZTransformConfig,
   evaluateZTransform,
+  polyCoeffsToZTransform,
   trySignalToZTransform,
   zTransformToSignalExpr,
   type PoleZeroEntry,
@@ -74,6 +75,9 @@ export function ZTransformPage() {
 
   const [nMinStr, setNMinStr] = useState(() => String(Z_PRESETS[0].nMin));
   const [nMaxStr, setNMaxStr] = useState(() => String(Z_PRESETS[0].nMax));
+  const [bCoeffStr, setBCoeffStr] = useState('1, 0.9');
+  const [aCoeffStr, setACoeffStr] = useState('1, -0.75');
+  const [coeffError, setCoeffError] = useState<string | null>(null);
 
   const syncDrafts = (next: ZTransformConfig) => {
     setNMinStr(String(next.nMin));
@@ -121,6 +125,33 @@ export function ZTransformPage() {
   }, [handoffTarget, activeSignal, clearHandoff]);
 
   const result = useMemo(() => evaluateZTransform(config), [config]);
+
+  // Keep B(z)/A(z) text inputs synchronized with live pole/zero drags and presets
+  useEffect(() => {
+    setBCoeffStr(result.numCoeffs.map((v) => Number(v.toFixed(3))).join(', '));
+    setACoeffStr(result.denCoeffs.map((v) => Number(v.toFixed(3))).join(', '));
+    setCoeffError(null);
+  }, [result.numCoeffs, result.denCoeffs]);
+
+  const handleApplyPolyCoeffs = () => {
+    const parsed = polyCoeffsToZTransform({
+      bRaw: bCoeffStr,
+      aRaw: aCoeffStr,
+      rocMode: config.rocMode,
+      rocRingIndex: config.rocRingIndex,
+      nMin: config.nMin,
+      nMax: config.nMax,
+    });
+    if (parsed.error || !parsed.config) {
+      setCoeffError(parsed.error ?? 'Could not parse polynomial coefficients.');
+      return;
+    }
+    setCoeffError(null);
+    setConfig(parsed.config);
+    setNotice(
+      `Applied rational B(z)/A(z): extracted ${parsed.config.zeros.length} zero group(s) and ${parsed.config.poles.length} pole group(s).`
+    );
+  };
 
   const updateConfig = (patch: Partial<ZTransformConfig>, clearMeta = true) => {
     setConfig((prev) => ({
@@ -262,7 +293,7 @@ export function ZTransformPage() {
                 <button
                   type="button"
                   className="btn btn-sm"
-                  style={{ minHeight: '28px', padding: '0.15rem 0.35rem', border: 'none', background: 'transparent' }}
+                  style={{ minHeight: '36px', minWidth: '36px', padding: '0.2rem 0.45rem', border: 'none', background: 'transparent' }}
                   onClick={() => removeRoot(kind, item.id)}
                   aria-label={`Remove ${kind} ${idx + 1}`}
                 >
@@ -391,6 +422,62 @@ export function ZTransformPage() {
                   label="System gain k"
                   onChange={(v) => updateConfig({ gain: v }, false)}
                 />
+              </div>
+
+              <div className="ui-sans" style={{ display: 'flex', flexDirection: 'column', gap: '0.42rem', paddingTop: '0.35rem', borderTop: '1px solid var(--border-hairline)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem' }}>
+                  <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--ink-secondary)' }}>
+                    Polynomial coefficients <code className="mono">B(z)/A(z)</code>
+                  </span>
+                  <button type="button" className="btn btn-sm" onClick={handleApplyPolyCoeffs}>
+                    Apply B/A
+                  </button>
+                </div>
+                <div>
+                  <label htmlFor="zt-b-coeffs" style={{ fontSize: '0.76rem', color: 'var(--ink-muted)', display: 'block', marginBottom: '0.15rem' }}>
+                    Numerator <code className="mono">b = [b₀, b₁, …]</code> (powers of <code className="mono">z⁻¹</code>)
+                  </label>
+                  <input
+                    id="zt-b-coeffs"
+                    type="text"
+                    className="input mono"
+                    value={bCoeffStr}
+                    onChange={(e) => {
+                      setBCoeffStr(e.target.value);
+                      if (coeffError) setCoeffError(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleApplyPolyCoeffs();
+                    }}
+                    aria-invalid={Boolean(coeffError)}
+                    placeholder="e.g. 1, 0, -1"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="zt-a-coeffs" style={{ fontSize: '0.76rem', color: 'var(--ink-muted)', display: 'block', marginBottom: '0.15rem' }}>
+                    Denominator <code className="mono">a = [a₀, a₁, …]</code>
+                  </label>
+                  <input
+                    id="zt-a-coeffs"
+                    type="text"
+                    className="input mono"
+                    value={aCoeffStr}
+                    onChange={(e) => {
+                      setACoeffStr(e.target.value);
+                      if (coeffError) setCoeffError(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleApplyPolyCoeffs();
+                    }}
+                    aria-invalid={Boolean(coeffError)}
+                    placeholder="e.g. 1, -1.2, 0.72"
+                  />
+                </div>
+                {coeffError && (
+                  <p role="alert" style={{ margin: 0, fontSize: '0.78rem', color: 'var(--pen-output-text)' }}>
+                    {coeffError}
+                  </p>
+                )}
               </div>
             </section>
 

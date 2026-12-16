@@ -6,6 +6,7 @@ import {
   Z_PRESETS,
   createDefaultZTransformConfig,
   evaluateZTransform,
+  polyCoeffsToZTransform,
   trySignalToZTransform,
   zTransformToSignalExpr,
   type ZTransformConfig,
@@ -214,5 +215,44 @@ describe('Z-Transform Engine & ROC Identities', () => {
     expect(back.isExact).toBe(true);
     expect(back.expression).toBe('0.75^n * u(n)');
     expect(bakeSignalParams('exp(-a*t) * cos(2*pi*f*t)', base.params)).toBe('exp(-0.25*t) * cos(2*pi*0.2*t)');
+  });
+
+  it('solves arbitrary difference-equation B(z)/A(z) polynomials into exact poles, zeros, and impulse response', () => {
+    // 2nd-order IIR bandpass/resonator: H(z) = (1 - z^-2) / (1 - 1.2 z^-1 + 0.72 z^-2)
+    const parsed = polyCoeffsToZTransform({
+      bRaw: '1, 0, -1',
+      aRaw: '1, -1.2, 0.72',
+      rocMode: 'causal',
+      rocRingIndex: 0,
+      nMin: 0,
+      nMax: 8,
+    });
+    expect(parsed.error).toBeUndefined();
+    expect(parsed.config).toBeDefined();
+
+    const evalRes = evaluateZTransform(parsed.config!);
+    expect(evalRes.numCoeffs[0]).toBeCloseTo(1, 3);
+    expect(evalRes.numCoeffs[1]).toBeCloseTo(0, 3);
+    expect(evalRes.numCoeffs[2]).toBeCloseTo(-1, 3);
+    expect(evalRes.denCoeffs[0]).toBeCloseTo(1, 3);
+    expect(evalRes.denCoeffs[1]).toBeCloseTo(-1.2, 3);
+    expect(evalRes.denCoeffs[2]).toBeCloseTo(0.72, 3);
+
+    // Check recurrence h[0] = 1, h[1] = 1.2, h[2] = 1.2*1.2 - 0.72*1 - 1 = -0.28
+    expect(evalRes.hRe[0]).toBeCloseTo(1, 3);
+    expect(evalRes.hRe[1]).toBeCloseTo(1.2, 3);
+    expect(evalRes.hRe[2]).toBeCloseTo(-0.28, 3);
+
+    // Rejects leading zero denominator
+    const bad = polyCoeffsToZTransform({
+      bRaw: '1, 0',
+      aRaw: '0, 1',
+      rocMode: 'causal',
+      rocRingIndex: 0,
+      nMin: 0,
+      nMax: 4,
+    });
+    expect(bad.config).toBeUndefined();
+    expect(bad.error).toContain('a[0]');
   });
 });
