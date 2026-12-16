@@ -1,18 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Copy, Plus, Trash2 } from 'lucide-react';
-import { useLocation } from 'react-router-dom';
+import { Check, Copy, Plus, Send, Trash2 } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { EquationBlock } from '../components/EquationBlock';
 import { PresetBar } from '../components/PresetBar';
 import { PresetSparkline } from '../components/PresetSparkline';
 import { ScrubNumber } from '../components/ScrubNumber';
 import { TeachingPanel } from '../components/TeachingPanel';
 import { ZTransformPlots } from '../components/ZTransformPlots';
+import { useSignalContext } from '../context/SignalContext';
 import type { SignalDefinition, SignalMetadata } from '../core/signal/types';
 import { decodeZTransformFromQuery, encodeZTransformToQuery } from '../core/signal/urlCodec';
 import {
   Z_PRESETS,
   createDefaultZTransformConfig,
   evaluateZTransform,
+  trySignalToZTransform,
+  zTransformToSignalExpr,
   type PoleZeroEntry,
   type RocMode,
   type ZTransformConfig,
@@ -61,7 +64,9 @@ function formatPolyLatex(coeffs: number[]): string {
 }
 
 export function ZTransformPage() {
+  const { activeSignal, setActiveSignal, handoffTarget, clearHandoff } = useSignalContext();
   const location = useLocation();
+  const navigate = useNavigate();
   const [config, setConfig] = useState<ZTransformConfig>(() => createDefaultZTransformConfig());
   const [showDb, setShowDb] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -76,7 +81,7 @@ export function ZTransformPage() {
   };
 
   useEffect(() => {
-    if (!location.search) return;
+    if (!location.search || handoffTarget === 'Z-Transform') return;
     const decoded = decodeZTransformFromQuery(location.search);
     if (!decoded) return;
     setConfig((prev) => {
@@ -92,7 +97,28 @@ export function ZTransformPage() {
     });
     if (typeof decoded.showDb === 'boolean') setShowDb(decoded.showDb);
     setNotice('Loaded shared Z-Transform pole–zero setup from URL.');
-  }, [location.search]);
+  }, [location.search, handoffTarget]);
+
+  // Receive signal forwarded from Signal Playground and fit exact 0th/1st/2nd-order rational H(z) when possible
+  useEffect(() => {
+    if (handoffTarget !== 'Z-Transform') return;
+    const matched = trySignalToZTransform(activeSignal);
+    if (matched) {
+      setConfig(matched.config);
+      syncDrafts(matched.config);
+      setShowDb(false);
+      const originLabel =
+        activeSignal.domain === 'ct'
+          ? `Sampled CT Playground signal ${activeSignal.expression} at t = n as x[n]`
+          : `Mapped DT Playground signal x[n] = ${activeSignal.expression}`;
+      setNotice(`${originLabel} → ${matched.summary}.`);
+    } else {
+      setNotice(
+        `Playground expression (${activeSignal.expression}) does not follow a 0th/1st/2nd-order rational pole–zero sequence; kept the current H(z) model (try causal exponentials like exp(-a*t)*cos(2*pi*f*t)*u(t) or 0.8^n*u(n)).`
+      );
+    }
+    clearHandoff();
+  }, [handoffTarget, activeSignal, clearHandoff]);
 
   const result = useMemo(() => evaluateZTransform(config), [config]);
 
@@ -158,6 +184,22 @@ export function ZTransformPage() {
     } catch {
       window.location.hash = `#/lab/z-transform?${query}`;
     }
+  };
+
+  const handleSendToPlayground = () => {
+    const { expression, isExact } = zTransformToSignalExpr(result);
+    setActiveSignal({
+      ...activeSignal,
+      id: 'from-ztransform',
+      name: isExact ? `h[n]: ${config.name}` : `h[n] (windowed): ${config.name}`,
+      domain: 'dt',
+      expression,
+      nMin: config.nMin,
+      nMax: config.nMax,
+      params: [],
+      metadata: undefined,
+    });
+    navigate('/lab');
   };
 
   const transferLatex = useMemo(() => {
@@ -294,14 +336,20 @@ export function ZTransformPage() {
       <PresetBar
         ariaLabel="Z-Transform presets"
         actions={
-          <button type="button" className="btn btn-sm" onClick={handleCopyShareLink}>
-            {copiedLink ? (
-              <Check size={14} style={{ color: 'var(--success-text)' }} aria-hidden="true" />
-            ) : (
-              <Copy size={14} aria-hidden="true" />
-            )}
-            {copiedLink ? 'Copied link!' : 'Share link'}
-          </button>
+          <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+            <button type="button" className="btn btn-sm" onClick={handleSendToPlayground}>
+              <Send size={14} aria-hidden="true" />
+              Send h[n] to Playground
+            </button>
+            <button type="button" className="btn btn-sm" onClick={handleCopyShareLink}>
+              {copiedLink ? (
+                <Check size={14} style={{ color: 'var(--success-text)' }} aria-hidden="true" />
+              ) : (
+                <Copy size={14} aria-hidden="true" />
+              )}
+              {copiedLink ? 'Copied link!' : 'Share link'}
+            </button>
+          </div>
         }
       >
         {Z_PRESETS.map((preset) => {

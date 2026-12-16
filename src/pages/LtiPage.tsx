@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Copy } from 'lucide-react';
-import { useLocation } from 'react-router-dom';
+import { Check, Copy, Send } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { LtiPlots } from '../components/LtiPlots';
 import { PresetBar } from '../components/PresetBar';
 import { PresetSparkline } from '../components/PresetSparkline';
 import { ScrubNumber } from '../components/ScrubNumber';
 import { TeachingPanel } from '../components/TeachingPanel';
+import { useSignalContext } from '../context/SignalContext';
 import { MAX_EXPR_LENGTH } from '../core/math/conventions';
 import type { SignalDomain } from '../core/math/parser';
 import {
@@ -15,6 +16,7 @@ import {
   type LtiPropertyTab,
   type LtiSystemConfig,
 } from '../core/signal/lti';
+import { bakeSignalParams } from '../core/signal/params';
 import type { SignalDefinition, SignalMetadata } from '../core/signal/types';
 import { decodeLtiFromQuery, encodeLtiToQuery } from '../core/signal/urlCodec';
 
@@ -61,15 +63,63 @@ function toSparklineSignal(cfg: LtiSystemConfig): SignalDefinition {
   };
 }
 
+/** Replaces x(...) or x[...] calls with balanced delimiters into a canonical probe expression. */
+function substituteInputCalls(rule: string, domain: SignalDomain, isLti: boolean): string | null {
+  const trimmed = rule.trim();
+  if (/\bacc\s*\(/.test(trimmed)) {
+    return domain === 'dt' && trimmed === 'acc(n)' ? 'u(n)' : null;
+  }
+
+  let out = '';
+  let i = 0;
+  while (i < trimmed.length) {
+    const isXStart =
+      trimmed[i] === 'x' &&
+      (i === 0 || !/[a-zA-Z0-9_]/.test(trimmed[i - 1]));
+    if (isXStart) {
+      let j = i + 1;
+      while (j < trimmed.length && trimmed[j] === ' ') j++;
+      const open = trimmed[j];
+      const close = open === '(' ? ')' : open === '[' ? ']' : '';
+      if (close) {
+        let depth = 1;
+        let k = j + 1;
+        while (k < trimmed.length && depth > 0) {
+          if (trimmed[k] === open) depth++;
+          else if (trimmed[k] === close) depth--;
+          k++;
+        }
+        if (depth === 0) {
+          const arg = trimmed.slice(j + 1, k - 1).trim();
+          const replacement =
+            domain === 'ct'
+              ? `rect(${arg})`
+              : isLti
+                ? `delta(${arg})`
+                : `(u(${arg}) - u((${arg}) - 4))`;
+          out += replacement;
+          i = k;
+          continue;
+        }
+      }
+    }
+    out += trimmed[i];
+    i++;
+  }
+  return out.length > 0 && out.length <= MAX_EXPR_LENGTH ? out : null;
+}
+
 export function LtiPage() {
+  const { activeSignal, setActiveSignal, handoffTarget, clearHandoff } = useSignalContext();
   const location = useLocation();
+  const navigate = useNavigate();
   const [config, setConfig] = useState<LtiSystemConfig>(() => createDefaultLtiConfig());
   const [activeTab, setActiveTab] = useState<LtiPropertyTab>('linearity');
   const [notice, setNotice] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
-    if (!location.search) return;
+    if (!location.search || handoffTarget === 'LTI Systems') return;
     const decoded = decodeLtiFromQuery(location.search);
     if (!decoded) return;
     setConfig((prev) => ({
@@ -81,7 +131,34 @@ export function LtiPage() {
     }));
     if (decoded.activeTab) setActiveTab(decoded.activeTab);
     setNotice('Loaded shared LTI system setup from URL.');
-  }, [location.search]);
+  }, [location.search, handoffTarget]);
+
+  // Receive signal forwarded from Signal Playground as a time-gating / modulating weight g * x
+  useEffect(() => {
+    if (handoffTarget !== 'LTI Systems') return;
+    const domain = activeSignal.domain;
+    const baked = bakeSignalParams(activeSignal.expression, activeSignal.params);
+    const modRule = domain === 'ct' ? `(${baked}) * x(t)` : `(${baked}) * x[n]`;
+    if (modRule.length > MAX_EXPR_LENGTH) {
+      setNotice(
+        `Playground expression exceeds the ${MAX_EXPR_LENGTH}-character limit once wrapped as a modulating rule; kept the current system.`
+      );
+    } else {
+      setConfig({
+        id: 'from-playground',
+        name: activeSignal.name || 'Modulated System',
+        domain,
+        rule: modRule,
+        shiftAmount: domain === 'ct' ? 2 : 3,
+        metadata: undefined,
+      });
+      setActiveTab('time-invariance');
+      setNotice(
+        `Built modulating system ${domain === 'ct' ? 'y(t)' : 'y[n]'} = ${modRule} from your Playground signal — inspect Time-Invariance, Linearity, and BIBO Stability.`
+      );
+    }
+    clearHandoff();
+  }, [handoffTarget, activeSignal, clearHandoff]);
 
   const result = useMemo(() => evaluateLtiSystem(config), [config]);
 
@@ -120,6 +197,29 @@ export function LtiPage() {
     } catch {
       window.location.hash = `#/lab/lti?${query}`;
     }
+  };
+
+  const probeExpr = useMemo(
+    () => substituteInputCalls(config.rule, config.domain, result.isLti),
+    [config.rule, config.domain, result.isLti]
+  );
+
+  const handleSendToPlayground = () => {
+    if (!probeExpr) return;
+    setActiveSignal({
+      ...activeSignal,
+      id: 'from-lti',
+      name: `System Output: ${config.rule}`,
+      domain: config.domain,
+      expression: probeExpr,
+      tMin: -4,
+      tMax: 4,
+      nMin: -4,
+      nMax: 12,
+      params: [],
+      metadata: undefined,
+    });
+    navigate('/lab');
   };
 
   const chips = config.domain === 'ct' ? CT_CHIPS : DT_CHIPS;
@@ -166,14 +266,30 @@ export function LtiPage() {
       <PresetBar
         ariaLabel="LTI system presets"
         actions={
-          <button type="button" className="btn btn-sm" onClick={handleCopyShareLink}>
-            {copiedLink ? (
-              <Check size={14} style={{ color: 'var(--success-text)' }} aria-hidden="true" />
-            ) : (
-              <Copy size={14} aria-hidden="true" />
-            )}
-            {copiedLink ? 'Copied link!' : 'Share link'}
-          </button>
+          <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={!probeExpr}
+              onClick={handleSendToPlayground}
+              title={
+                probeExpr
+                  ? 'Evaluate this rule on a canonical rect/impulse/step probe in Signal Playground'
+                  : 'Accumulator acc() uses running memory without a general closed-form Playground expression'
+              }
+            >
+              <Send size={14} aria-hidden="true" />
+              {config.domain === 'dt' && result.isLti ? 'Send h[n] to Playground' : 'Probe in Playground'}
+            </button>
+            <button type="button" className="btn btn-sm" onClick={handleCopyShareLink}>
+              {copiedLink ? (
+                <Check size={14} style={{ color: 'var(--success-text)' }} aria-hidden="true" />
+              ) : (
+                <Copy size={14} aria-hidden="true" />
+              )}
+              {copiedLink ? 'Copied link!' : 'Share link'}
+            </button>
+          </div>
         }
       >
         {LTI_PRESETS.map((preset) => {

@@ -1,4 +1,5 @@
-import type { SignalMetadata } from './types';
+import { evaluateSignal } from './evaluate';
+import type { SignalDefinition, SignalMetadata } from './types';
 
 export type RocMode = 'causal' | 'anticausal' | 'two-sided';
 
@@ -654,4 +655,263 @@ export function evaluateZTransform(config: ZTransformConfig): ZTransformResult {
     peakOmega,
     warnings,
   };
+}
+
+function roundRootCoord(v: number): number {
+  const clean = Math.abs(v) < 1e-9 ? 0 : v;
+  return Number(clean.toFixed(4));
+}
+
+/**
+ * Matches a real-valued Playground expression (sampled at integer indices if CT) against
+ * 0th-, 1st-, or 2nd-order rational Z-transform pole–zero forms. Returns null when the
+ * sequence does not follow a finite low-order rational recurrence.
+ */
+export function trySignalToZTransform(
+  sig: SignalDefinition
+): { config: ZTransformConfig; summary: string } | null {
+  const dtExpr = sig.domain === 'ct' ? sig.expression.replace(/\bt\b/g, 'n') : sig.expression;
+  const nLo = -8;
+  const nHi = 16;
+  const evalDt = evaluateSignal({
+    ...sig,
+    domain: 'dt',
+    expression: dtExpr,
+    nMin: nLo,
+    nMax: nHi,
+    numSamples: nHi - nLo + 1,
+  });
+
+  if (evalDt.error || evalDt.isComplex || evalDt.re.length !== nHi - nLo + 1) {
+    return null;
+  }
+
+  const h = (n: number): number => evalDt.re[n - nLo];
+  let maxAbs = 0;
+  for (const val of evalDt.re) {
+    if (!Number.isFinite(val)) return null;
+    maxAbs = Math.max(maxAbs, Math.abs(val));
+  }
+  if (maxAbs < 1e-9) return null;
+
+  const negMax = Math.max(...Array.from({ length: 8 }, (_, i) => Math.abs(h(i - 8))));
+  const posMax = Math.max(...Array.from({ length: 17 }, (_, i) => Math.abs(h(i))));
+  const negZero = negMax < 1e-7 * maxAbs;
+  const posZero = posMax < 1e-7 * maxAbs;
+
+  // 0th-order pure impulse: K * delta[n]
+  if (negZero && Math.abs(h(0)) > 1e-8 * maxAbs) {
+    const tailMax = Math.max(...Array.from({ length: 16 }, (_, i) => Math.abs(h(i + 1))));
+    if (tailMax < 1e-7 * maxAbs) {
+      const gain = roundRootCoord(h(0));
+      return {
+        config: {
+          id: 'from-playground',
+          name: sig.name || 'From Signal Playground',
+          gain,
+          zeros: [],
+          poles: [],
+          rocMode: 'causal',
+          rocRingIndex: 0,
+          nMin: -4,
+          nMax: 16,
+        },
+        summary: `pure impulse H(z) = ${gain} (FIR, all poles at origin)`,
+      };
+    }
+  }
+
+  // 1st-order causal pole: K * p^n * u[n] => K / (1 - p z^-1)
+  if (negZero && Math.abs(h(0)) > 1e-8 * maxAbs && Math.abs(h(1)) > 1e-8 * maxAbs) {
+    const p = h(1) / h(0);
+    if (Number.isFinite(p) && Math.abs(p) > 1e-6 && Math.abs(p) < 5) {
+      let ok = true;
+      for (let n = 0; n <= nHi; n++) {
+        const pred = h(0) * Math.pow(p, n);
+        const tol = 1e-5 * Math.max(maxAbs, Math.abs(pred));
+        if (Math.abs(h(n) - pred) > tol) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) {
+        const gain = roundRootCoord(h(0));
+        const poleRe = roundRootCoord(p);
+        return {
+          config: {
+            id: 'from-playground',
+            name: sig.name || 'From Signal Playground',
+            gain,
+            zeros: [],
+            poles: [{ id: 'p1', re: poleRe, im: 0, conjugatePair: false }],
+            rocMode: 'causal',
+            rocRingIndex: 0,
+            nMin: -4,
+            nMax: 20,
+          },
+          summary: `1st-order causal pole at z = ${poleRe} (ROC |z| > ${Math.abs(poleRe).toFixed(3)})`,
+        };
+      }
+    }
+  }
+
+  // 1st-order anti-causal pole: -gain * p^n * u[-n-1] => gain / (1 - p z^-1), |z| < |p|
+  if (posZero && Math.abs(h(-1)) > 1e-8 * maxAbs && Math.abs(h(-2)) > 1e-8 * maxAbs) {
+    const p = h(-1) / h(-2);
+    if (Number.isFinite(p) && Math.abs(p) > 1e-6 && Math.abs(p) < 10) {
+      let ok = true;
+      for (let n = nLo; n <= -1; n++) {
+        const pred = h(-1) * Math.pow(p, n + 1);
+        const tol = 1e-5 * Math.max(maxAbs, Math.abs(pred));
+        if (Math.abs(h(n) - pred) > tol) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) {
+        const gain = roundRootCoord(-h(-1) * p);
+        const poleRe = roundRootCoord(p);
+        return {
+          config: {
+            id: 'from-playground',
+            name: sig.name || 'From Signal Playground',
+            gain,
+            zeros: [],
+            poles: [{ id: 'p1', re: poleRe, im: 0, conjugatePair: false }],
+            rocMode: 'anticausal',
+            rocRingIndex: 0,
+            nMin: -16,
+            nMax: 4,
+          },
+          summary: `anti-causal pole at z = ${poleRe} (ROC |z| < ${Math.abs(poleRe).toFixed(3)})`,
+        };
+      }
+    }
+  }
+
+  // 2nd-order causal rational form: K (1 - z0 z^-1) / (1 + a1 z^-1 + a2 z^-2)
+  if (negZero && Math.abs(h(0)) > 1e-8 * maxAbs) {
+    const h0 = h(0);
+    const h1 = h(1);
+    const h2 = h(2);
+    const h3 = h(3);
+    const det = h1 * h1 - h0 * h2;
+    if (Math.abs(det) > 1e-9 * maxAbs * maxAbs) {
+      const a1 = (h0 * h3 - h1 * h2) / det;
+      const a2 = (h2 * h2 - h1 * h3) / det;
+      if (Number.isFinite(a1) && Number.isFinite(a2) && Math.abs(a2) > 1e-7 && Math.abs(a2) < 25) {
+        let ok = true;
+        for (let n = 2; n <= nHi; n++) {
+          const residual = h(n) + a1 * h(n - 1) + a2 * h(n - 2);
+          const scale = Math.max(maxAbs, Math.abs(a1 * h(n - 1)) + Math.abs(a2 * h(n - 2)));
+          if (Math.abs(residual) > 1e-5 * scale) {
+            ok = false;
+            break;
+          }
+        }
+        if (ok) {
+          const gain = roundRootCoord(h0);
+          const b1 = h1 + a1 * h0;
+          const z0 = -b1 / h0;
+          const disc = a1 * a1 - 4 * a2;
+
+          if (disc < -1e-8) {
+            const re = roundRootCoord(-a1 / 2);
+            const im = roundRootCoord(Math.sqrt(-disc) / 2);
+            const r = Math.hypot(re, im);
+            return {
+              config: {
+                id: 'from-playground',
+                name: sig.name || 'From Signal Playground',
+                gain,
+                zeros: Math.abs(z0) > 1e-4 ? [{ id: 'z1', re: roundRootCoord(z0), im: 0, conjugatePair: false }] : [],
+                poles: [{ id: 'p1', re, im, conjugatePair: true }],
+                rocMode: 'causal',
+                rocRingIndex: 0,
+                nMin: -4,
+                nMax: 24,
+              },
+              summary: `2nd-order conjugate poles at ${re} ± j${im} (|p| = ${r.toFixed(3)})`,
+            };
+          }
+
+          const sqrtD = Math.sqrt(Math.max(0, disc));
+          const p1 = (-a1 + sqrtD) / 2;
+          const p2 = (-a1 - sqrtD) / 2;
+          const poles = [
+            { id: 'p1', re: roundRootCoord(p1), im: 0, conjugatePair: false },
+            { id: 'p2', re: roundRootCoord(p2), im: 0, conjugatePair: false },
+          ];
+          const zeros = Math.abs(z0) > 1e-4 ? [{ id: 'z1', re: roundRootCoord(z0), im: 0, conjugatePair: false }] : [];
+          return {
+            config: {
+              id: 'from-playground',
+              name: sig.name || 'From Signal Playground',
+              gain,
+              zeros,
+              poles,
+              rocMode: 'causal',
+              rocRingIndex: 0,
+              nMin: -4,
+              nMax: 20,
+            },
+            summary: `2nd-order real poles at z = ${roundRootCoord(p1)}, ${roundRootCoord(p2)}`,
+          };
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Converts a Z-Transform impulse response h[n] into a DT Playground expression
+ * (closed-form for 0th/1st-order causal systems, finite weighted impulse sum otherwise).
+ */
+export function zTransformToSignalExpr(result: ZTransformResult): { expression: string; isExact: boolean } {
+  const { config, expandedPoles, expandedZeros, hRe, nValues, isFir } = result;
+  const g = Number(config.gain.toFixed(4));
+  const prefix = g === 1 ? '' : g === -1 ? '-' : `${g} * `;
+
+  if (expandedPoles.length === 0 && expandedZeros.length === 0) {
+    return { expression: `${g} * delta(n)`, isExact: true };
+  }
+
+  if (
+    expandedPoles.length === 1 &&
+    expandedZeros.length === 0 &&
+    Math.abs(expandedPoles[0].im) < 1e-6 &&
+    config.rocMode === 'causal'
+  ) {
+    const p = Number(expandedPoles[0].re.toFixed(4));
+    if (Math.abs(p - 1) < 1e-4) {
+      return { expression: `${prefix}u(n)`, isExact: true };
+    }
+    const baseStr = p < 0 ? `(${p})` : String(p);
+    return { expression: `${prefix}${baseStr}^n * u(n)`, isExact: true };
+  }
+
+  // Fallback: weighted Kronecker deltas over [nMin, nMax] (exact for FIR, truncated window for IIR)
+  const terms: string[] = [];
+  for (let i = 0; i < nValues.length; i++) {
+    const val = hRe[i];
+    if (!Number.isFinite(val) || Math.abs(val) < 1e-4) continue;
+    const n = nValues[i];
+    const coeff = Number(val.toFixed(4));
+    const absCoeff = Math.abs(coeff);
+    const deltaPart = n === 0 ? 'delta(n)' : n > 0 ? `delta(n - ${n})` : `delta(n + ${-n})`;
+    const termBody = Math.abs(absCoeff - 1) < 1e-4 ? deltaPart : `${absCoeff} * ${deltaPart}`;
+    if (terms.length === 0) {
+      terms.push(coeff < 0 ? `-${termBody}` : termBody);
+    } else {
+      terms.push(`${coeff < 0 ? ' - ' : ' + '}${termBody}`);
+    }
+    if (terms.length >= 18) break;
+  }
+
+  if (terms.length === 0) {
+    return { expression: '0', isExact: true };
+  }
+  return { expression: terms.join(''), isExact: isFir && terms.length < 18 };
 }

@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { bakeSignalParams } from '../core/signal/params';
+import { SIGNAL_PRESETS } from '../core/signal/presets';
 import { decodeZTransformFromQuery, encodeZTransformToQuery } from '../core/signal/urlCodec';
 import {
   Z_PRESETS,
   createDefaultZTransformConfig,
   evaluateZTransform,
+  trySignalToZTransform,
+  zTransformToSignalExpr,
   type ZTransformConfig,
 } from '../core/signal/ztransform';
 
@@ -149,5 +153,66 @@ describe('Z-Transform Engine & ROC Identities', () => {
     expect(decoded?.config.zeros?.length).toBe(preset.zeros.length);
     expect(decoded?.config.rocMode).toBe(preset.rocMode);
     expect(decoded?.showDb).toBe(true);
+  });
+
+  it('maps causal 1st/2nd-order and anti-causal Playground signals to exact pole–zero models', () => {
+    // Default Playground damped cosine with non-degenerate frequency f = 0.2 Hz -> conjugate poles
+    const base = {
+      ...SIGNAL_PRESETS[0],
+      params: [
+        { ...SIGNAL_PRESETS[0].params[0], value: 0.25 },
+        { ...SIGNAL_PRESETS[0].params[1], value: 0.2 },
+      ],
+    };
+    const match2 = trySignalToZTransform(base);
+    expect(match2).not.toBeNull();
+    expect(match2?.config.poles).toHaveLength(1);
+    expect(match2?.config.poles[0].conjugatePair).toBe(true);
+    const eval2 = evaluateZTransform(match2!.config);
+    const n3 = eval2.nValues.indexOf(3);
+    expect(eval2.hRe[n3]).toBeCloseTo(Math.exp(-0.25 * 3) * Math.cos(2 * Math.PI * 0.2 * 3), 3);
+
+    // 1st-order causal pole 0.75^n * u(n)
+    const expDt = {
+      ...SIGNAL_PRESETS[0],
+      domain: 'dt' as const,
+      expression: '2 * 0.75^n * u(n)',
+      params: [],
+    };
+    const match1 = trySignalToZTransform(expDt);
+    expect(match1).not.toBeNull();
+    expect(match1?.config.gain).toBeCloseTo(2, 4);
+    expect(match1?.config.poles[0].re).toBeCloseTo(0.75, 4);
+
+    // Anti-causal left-sided pole -1.2^n * u(-n - 1)
+    const antiDt = {
+      ...SIGNAL_PRESETS[0],
+      domain: 'dt' as const,
+      expression: '-1.2^n * u(-n - 1)',
+      params: [],
+    };
+    const matchAnti = trySignalToZTransform(antiDt);
+    expect(matchAnti?.config.rocMode).toBe('anticausal');
+    expect(matchAnti?.config.poles[0].re).toBeCloseTo(1.2, 4);
+
+    // Normalized sinc(n) crosses zero at all nonzero integers -> exact Kronecker impulse delta[n]
+    expect(trySignalToZTransform(SIGNAL_PRESETS[1])?.config.poles).toHaveLength(0);
+
+    // Non-integer-rate sinc(0.3 * t) is non-rational and returns null instead of forcing a bad pole–zero fit
+    const nonRationalSinc = {
+      ...SIGNAL_PRESETS[1],
+      expression: 'sinc(0.3 * t)',
+      params: [],
+    };
+    expect(trySignalToZTransform(nonRationalSinc)).toBeNull();
+
+    // Reverse conversion produces closed-form 0.75^n * u(n) expression & bakes params cleanly
+    const back = zTransformToSignalExpr(evaluateZTransform({
+      ...createDefaultZTransformConfig(),
+      zeros: [],
+    }));
+    expect(back.isExact).toBe(true);
+    expect(back.expression).toBe('0.75^n * u(n)');
+    expect(bakeSignalParams('exp(-a*t) * cos(2*pi*f*t)', base.params)).toBe('exp(-0.25*t) * cos(2*pi*0.2*t)');
   });
 });

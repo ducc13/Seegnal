@@ -16,17 +16,9 @@ import {
   suggestConvolutionWindows,
   type ConvolutionConfig,
 } from '../core/signal/convolution';
-import type { SignalMetadata, SignalParameter } from '../core/signal/types';
+import { bakeSignalParams } from '../core/signal/params';
+import type { SignalMetadata } from '../core/signal/types';
 import { decodeConvolutionFromQuery, encodeConvolutionToQuery } from '../core/signal/urlCodec';
-
-function bakeSignalParams(expr: string, params: SignalParameter[]): string {
-  let out = expr;
-  for (const p of params) {
-    const replacement = p.value < 0 ? `(${p.value})` : String(p.value);
-    out = out.replace(new RegExp(`\\b${p.name}\\b`, 'g'), replacement);
-  }
-  return out;
-}
 
 function chooseNiceStep(span: number): number {
   if (span <= 0) return 0.05;

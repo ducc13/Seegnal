@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Copy, Plus, Trash2 } from 'lucide-react';
-import { useLocation } from 'react-router-dom';
+import { Check, Copy, Plus, Send, Trash2 } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { FourierSeriesPlots } from '../components/FourierSeriesPlots';
 import { PresetBar } from '../components/PresetBar';
 import { PresetSparkline } from '../components/PresetSparkline';
 import { ScrubNumber } from '../components/ScrubNumber';
 import { TeachingPanel } from '../components/TeachingPanel';
+import { useSignalContext } from '../context/SignalContext';
 import { MAX_EXPR_LENGTH } from '../core/math/conventions';
 import {
   FOURIER_PRESETS,
@@ -42,7 +43,9 @@ function toSparklineSignal(cfg: FourierSeriesConfig): SignalDefinition {
 }
 
 export function FourierSeriesPage() {
+  const { activeSignal, setActiveSignal, handoffTarget, clearHandoff } = useSignalContext();
   const location = useLocation();
+  const navigate = useNavigate();
   const [config, setConfig] = useState<FourierSeriesConfig>(() => createDefaultFourierSeriesConfig());
   const [basisMode, setBasisMode] = useState<SpectrumBasisMode>('complex');
   const [showTarget, setShowTarget] = useState(true);
@@ -64,7 +67,7 @@ export function FourierSeriesPage() {
   };
 
   useEffect(() => {
-    if (!location.search) return;
+    if (!location.search || handoffTarget === 'Fourier Series') return;
     const decoded = decodeFourierSeriesFromQuery(location.search);
     if (!decoded) return;
     setConfig((prev) => {
@@ -80,7 +83,39 @@ export function FourierSeriesPage() {
     });
     if (decoded.basisMode) setBasisMode(decoded.basisMode);
     setNotice('Loaded shared Fourier Series setup from URL.');
-  }, [location.search]);
+  }, [location.search, handoffTarget]);
+
+  // Receive signal forwarded from Signal Playground
+  useEffect(() => {
+    if (handoffTarget !== 'Fourier Series') return;
+    if (activeSignal.domain === 'ct') {
+      const span = activeSignal.tMax - activeSignal.tMin;
+      const period = span > 0.05 ? Math.min(20, Math.max(0.2, Number(span.toFixed(3)))) : 2;
+      const next: FourierSeriesConfig = {
+        id: 'from-playground',
+        name: activeSignal.name || 'From Signal Playground',
+        expression: activeSignal.expression,
+        period,
+        tStart: activeSignal.tMin,
+        harmonics: config.harmonics,
+        displayPeriods: config.displayPeriods,
+        params: structuredClone(activeSignal.params),
+        metadata: undefined,
+      };
+      setConfig(next);
+      syncDrafts(next);
+      setNotice(
+        `Loaded one period x₀(t) = ${activeSignal.expression} over [${activeSignal.tMin}, ${Number(
+          (activeSignal.tMin + period).toFixed(3)
+        )}] from Signal Playground.`
+      );
+    } else {
+      setNotice(
+        'Your active Signal Playground waveform is discrete-time x[n]. Continuous-Time Fourier Series applies to periodic continuous-time x(t); kept the current periodic CT signal here (use DTFT or DFT / FFT for discrete sequences).'
+      );
+    }
+    clearHandoff();
+  }, [handoffTarget, activeSignal, clearHandoff, config.harmonics, config.displayPeriods]);
 
   const result = useMemo(() => evaluateFourierSeries(config), [config]);
 
@@ -145,6 +180,21 @@ export function FourierSeriesPage() {
     }
   };
 
+  const handleSendToPlayground = () => {
+    setActiveSignal({
+      ...activeSignal,
+      id: 'from-fourier-series',
+      name: `Fourier Series: ${config.expression}`,
+      domain: 'ct',
+      expression: config.expression,
+      tMin: config.tStart,
+      tMax: Number((config.tStart + config.period).toFixed(4)),
+      params: structuredClone(config.params),
+      metadata: undefined,
+    });
+    navigate('/lab');
+  };
+
   const fallbackMeta: SignalMetadata = {
     title: 'Continuous-Time Fourier Series (CTFS)',
     latex: String.raw`c_k = \frac{1}{T_0}\int_{t_0}^{t_0+T_0} x(t)\,e^{-j k \omega_0 t}\,dt, \qquad S_N(t) = \sum_{k=-N}^{N} c_k\,e^{j k \omega_0 t}`,
@@ -189,14 +239,20 @@ export function FourierSeriesPage() {
       <PresetBar
         ariaLabel="Fourier Series presets"
         actions={
-          <button type="button" className="btn btn-sm" onClick={handleCopyShareLink}>
-            {copiedLink ? (
-              <Check size={14} style={{ color: 'var(--success-text)' }} aria-hidden="true" />
-            ) : (
-              <Copy size={14} aria-hidden="true" />
-            )}
-            {copiedLink ? 'Copied link!' : 'Share link'}
-          </button>
+          <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+            <button type="button" className="btn btn-sm" onClick={handleSendToPlayground}>
+              <Send size={14} aria-hidden="true" />
+              Edit x₀ in Playground
+            </button>
+            <button type="button" className="btn btn-sm" onClick={handleCopyShareLink}>
+              {copiedLink ? (
+                <Check size={14} style={{ color: 'var(--success-text)' }} aria-hidden="true" />
+              ) : (
+                <Copy size={14} aria-hidden="true" />
+              )}
+              {copiedLink ? 'Copied link!' : 'Share link'}
+            </button>
+          </div>
         }
       >
         {FOURIER_PRESETS.map((preset) => {

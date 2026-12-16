@@ -583,8 +583,14 @@ export function PlaygroundPage() {
               <button type="button" className="btn btn-sm" onClick={() => handleSendTo('/lab/signals', 'Signals')}>
                 CT / DT Signals <ArrowRight size={13} aria-hidden="true" />
               </button>
+              <button type="button" className="btn btn-sm" onClick={() => handleSendTo('/lab/lti', 'LTI Systems')}>
+                LTI Systems <ArrowRight size={13} aria-hidden="true" />
+              </button>
               <button type="button" className="btn btn-sm" onClick={() => handleSendTo('/lab/convolution', 'Convolution')}>
                 Convolution <ArrowRight size={13} aria-hidden="true" />
+              </button>
+              <button type="button" className="btn btn-sm" onClick={() => handleSendTo('/lab/fourier-series', 'Fourier Series')}>
+                Fourier Series <ArrowRight size={13} aria-hidden="true" />
               </button>
               <button type="button" className="btn btn-sm" onClick={() => handleSendTo('/lab/ctft', 'CTFT')}>
                 Fourier (CTFT) <ArrowRight size={13} aria-hidden="true" />
@@ -597,6 +603,9 @@ export function PlaygroundPage() {
               </button>
               <button type="button" className="btn btn-sm" onClick={() => handleSendTo('/lab/sampling', 'Sampling')}>
                 Sampling <ArrowRight size={13} aria-hidden="true" />
+              </button>
+              <button type="button" className="btn btn-sm" onClick={() => handleSendTo('/lab/z-transform', 'Z-Transform')}>
+                Z-Transform <ArrowRight size={13} aria-hidden="true" />
               </button>
             </div>
           </div>
