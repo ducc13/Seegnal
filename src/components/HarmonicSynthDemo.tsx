@@ -2,9 +2,6 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Table } from 'lucide-react';
 import { useSignalContext } from '../context/SignalContext';
-import { evaluateSignal } from '../core/signal/evaluate';
-import type { SignalDefinition } from '../core/signal/types';
-import { EquationBlock } from './EquationBlock';
 import { MarginNote } from './MarginNote';
 
 function buildSquareHarmonicExpr(nTerms: number): string {
@@ -16,6 +13,29 @@ function buildSquareHarmonicExpr(nTerms: number): string {
   return `(4/pi) * (${terms.join(' + ')})`;
 }
 
+function evaluateSquareHarmonics(harmonics: number): { xValues: number[]; re: number[] } {
+  const numSamples = 420;
+  const tMin = -1.5;
+  const tMax = 1.5;
+  const xValues = new Array<number>(numSamples);
+  const re = new Array<number>(numSamples);
+  const step = (tMax - tMin) / (numSamples - 1);
+  const scale = 4 / Math.PI;
+
+  for (let i = 0; i < numSamples; i++) {
+    const t = tMin + i * step;
+    let sum = 0;
+    for (let k = 0; k < harmonics; k++) {
+      const m = 2 * k + 1;
+      sum += Math.sin(m * Math.PI * t) / m;
+    }
+    xValues[i] = t;
+    re[i] = scale * sum;
+  }
+
+  return { xValues, re };
+}
+
 export function HarmonicSynthDemo() {
   const [harmonics, setHarmonics] = useState(5);
   const [showTable, setShowTable] = useState(false);
@@ -24,21 +44,7 @@ export function HarmonicSynthDemo() {
 
   const expression = useMemo(() => buildSquareHarmonicExpr(harmonics), [harmonics]);
 
-  const evaluated = useMemo(() => {
-    const def: SignalDefinition = {
-      id: 'hero-square-harmonics',
-      name: `Square Wave (${harmonics} harmonics)`,
-      domain: 'ct',
-      expression,
-      tMin: -1.5,
-      tMax: 1.5,
-      numSamples: 420,
-      nMin: -10,
-      nMax: 10,
-      params: [],
-    };
-    return evaluateSignal(def);
-  }, [expression, harmonics]);
+  const evaluated = useMemo(() => evaluateSquareHarmonics(harmonics), [harmonics]);
 
   const width = 560;
   const height = 224;
@@ -279,8 +285,27 @@ export function HarmonicSynthDemo() {
           gap: '0.75rem',
         }}
       >
-        <div style={{ minWidth: 0, overflowX: 'auto', flex: '1 1 240px' }}>
-          <EquationBlock latex={latexClean} displayMode={false} />
+        <div className="inline-math" style={{ overflowX: 'auto', flex: '1 1 240px', color: 'var(--ink)' }}>
+          <em>x</em><sub>{harmonics}</sub>(<em>t</em>) ={' '}
+          <span className="math-frac">
+            <span className="math-num">4</span>
+            <span className="math-den">π</span>
+          </span>
+          {harmonics === 1 ? (
+            <>sin(π<em>t</em>)</>
+          ) : (
+            <>
+              <span className="math-sum" aria-label={`sum from k equals 1 to ${harmonics}`}>
+                <span className="math-limit">{harmonics}</span>
+                <span className="math-sigma">∑</span>
+                <span className="math-limit"><em>k</em>=1</span>
+              </span>
+              <span className="math-frac">
+                <span className="math-num">sin((2<em>k</em> − 1)π<em>t</em>)</span>
+                <span className="math-den">2<em>k</em> − 1</span>
+              </span>
+            </>
+          )}
         </div>
         <button type="button" className="btn btn-sm" onClick={handleOpenInLab}>
           Open this signal in Lab
@@ -323,8 +348,8 @@ export function HarmonicSynthDemo() {
       )}
 
       <figcaption className="figure-caption">
-        <strong>Fig. 1:</strong> Building a square wave from sine waves — evaluated live by Seegnal&apos;s expression
-        engine.
+        <strong>Fig. 1:</strong> Building a square wave from sine waves — drag <em>N</em> from 1 to 15 or open in
+        the Lab to edit.
       </figcaption>
     </figure>
   );

@@ -1518,3 +1518,61 @@ input[type='range'].range-output::-moz-range-thumb {
   color: var(--ink-muted);
   font-size: 0.78rem;
 }
+
+/* Lightweight typographic math for the landing page (avoids loading KaTeX on #/) */
+.inline-math {
+  font-family: var(--font-serif);
+  font-size: 0.98rem;
+  line-height: 1.4;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.22rem;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.inline-math sub {
+  font-size: 0.74em;
+  line-height: 0;
+}
+
+.math-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  font-size: 0.88em;
+  line-height: 1.15;
+  margin: 0 0.14rem;
+}
+
+.math-num {
+  padding: 0 0.22rem 0.08rem;
+  border-bottom: 1px solid currentColor;
+  white-space: nowrap;
+}
+
+.math-den {
+  padding: 0.08rem 0.22rem 0;
+  white-space: nowrap;
+}
+
+.math-sum {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+  margin: 0 0.18rem;
+}
+
+.math-sigma {
+  font-size: 1.25em;
+  line-height: 1;
+}
+
+.math-limit {
+  font-size: 0.68em;
+  line-height: 1.05;
+  white-space: nowrap;
+}

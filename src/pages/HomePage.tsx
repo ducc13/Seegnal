@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen, Compass, Sliders, Terminal } from 'lucide-react';
-import { EquationBlock } from '../components/EquationBlock';
 import { HarmonicSynthDemo } from '../components/HarmonicSynthDemo';
 import { SYLLABUS_MODULES } from '../components/Layout';
 import { MarginNote } from '../components/MarginNote';
@@ -176,11 +175,21 @@ export function HomePage() {
                   <div style={{ fontWeight: 600, color: 'var(--ink)' }}>
                     Normalized sinc <span className="highlighter-mark mono" style={{ fontSize: '0.84rem' }}>sinc(0) = 1</span>
                   </div>
-                  <EquationBlock latex={String.raw`\operatorname{sinc}(t) = \frac{\sin(\pi t)}{\pi t}`} displayMode={false} />
+                  <div className="inline-math" style={{ color: 'var(--ink-secondary)' }}>
+                    sinc(<em>t</em>) ={' '}
+                    <span className="math-frac">
+                      <span className="math-num">sin(π<em>t</em>)</span>
+                      <span className="math-den">π<em>t</em></span>
+                    </span>
+                  </div>
                 </div>
                 <div>
                   <div style={{ fontWeight: 600, color: 'var(--ink)' }}>CT vs. DT unit step</div>
-                  <EquationBlock latex={String.raw`u(0) = 0.5 \text{ (CT)} \quad\text{vs.}\quad u[0] = 1 \text{ (DT)}`} displayMode={false} />
+                  <div className="inline-math" style={{ color: 'var(--ink-secondary)' }}>
+                    <em>u</em>(0) = 0.5 <span style={{ fontSize: '0.88em' }}>(CT)</span>
+                    <span style={{ margin: '0 0.45rem', color: 'var(--ink-muted)' }}>vs.</span>
+                    <em>u</em>[0] = 1 <span style={{ fontSize: '0.88em' }}>(DT)</span>
+                  </div>
                 </div>
                 <div>
                   <div style={{ fontWeight: 600, color: 'var(--ink)' }}>Symbolic Dirac impulses</div>
