@@ -251,16 +251,24 @@ a {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.4rem 0.75rem;
+  flex-wrap: nowrap;
+  gap: 0.6rem;
 }
 
 .lab-live-tabs {
   display: flex;
   align-items: center;
   gap: 0.4rem;
+  flex: 1 1 auto;
   min-width: 0;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.lab-live-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .nav-pill {
@@ -300,6 +308,7 @@ a {
 .modules-menu-wrap {
   position: relative;
   flex-shrink: 0;
+  margin-left: auto;
 }
 
 .modules-menu-trigger {
@@ -331,6 +340,8 @@ a {
   right: 0;
   z-index: 60;
   width: min(300px, calc(100vw - 32px));
+  max-height: min(72dvh, 520px);
+  overflow-y: auto;
   padding: 0.5rem;
   border-radius: var(--r-lg);
   background: var(--paper-card);
@@ -341,6 +352,12 @@ a {
   gap: 0.15rem;
   transform-origin: top right;
   animation: popoverIn 160ms var(--ease-out) both;
+}
+
+.modules-popover.align-left {
+  right: auto;
+  left: 0;
+  transform-origin: top left;
 }
 
 .modules-popover-group-label {

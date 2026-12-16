@@ -95,6 +95,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const location = useLocation();
   const isLabRoute = location.pathname.startsWith('/lab');
   const [modulesOpen, setModulesOpen] = useState(false);
+  const [alignMenuLeft, setAlignMenuLeft] = useState(false);
   const menuWrapRef = useRef<HTMLDivElement | null>(null);
 
   const activeModules = SYLLABUS_MODULES.filter((m) => m.active);
@@ -186,7 +187,17 @@ export function Layout({ children }: { children: ReactNode }) {
                 className={`btn btn-sm modules-menu-trigger${modulesOpen ? ' is-open' : ''}`}
                 aria-expanded={modulesOpen}
                 aria-haspopup="menu"
-                onClick={() => setModulesOpen((o) => !o)}
+                onClick={() =>
+                  setModulesOpen((o) => {
+                    const next = !o;
+                    if (next && menuWrapRef.current) {
+                      const rect = menuWrapRef.current.getBoundingClientRect();
+                      const popoverWidth = Math.min(300, window.innerWidth - 32);
+                      setAlignMenuLeft(rect.right < popoverWidth + 16);
+                    }
+                    return next;
+                  })
+                }
               >
                 <Layers size={14} aria-hidden="true" />
                 <span>
@@ -204,7 +215,11 @@ export function Layout({ children }: { children: ReactNode }) {
               </button>
 
               {modulesOpen && (
-                <div className="modules-popover" role="menu" aria-label="All lab modules">
+                <div
+                  className={`modules-popover${alignMenuLeft ? ' align-left' : ''}`}
+                  role="menu"
+                  aria-label="All lab modules"
+                >
                   <div className="modules-popover-group-label">Interactive now</div>
                   {activeModules.map((mod) => (
                     <NavLink
