@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { ChevronDown, ExternalLink, Layers, Moon, Sun } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Layers, Moon, Sun } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
+import { useHorizontalScroll } from '../hooks/useHorizontalScroll';
 
 export const GITHUB_REPO_URL = 'https://github.com/ducc13/Seegnal';
 export const LICENSE_URL = 'https://github.com/ducc13/Seegnal/blob/main/LICENSE';
@@ -97,6 +98,13 @@ export function Layout({ children }: { children: ReactNode }) {
   const [modulesOpen, setModulesOpen] = useState(false);
   const [alignMenuLeft, setAlignMenuLeft] = useState(false);
   const menuWrapRef = useRef<HTMLDivElement | null>(null);
+  const {
+    scrollRef: tabsRef,
+    canLeft: tabsCanLeft,
+    canRight: tabsCanRight,
+    syncScrollEdges: syncTabEdges,
+    scrollByStep: scrollTabsByStep,
+  } = useHorizontalScroll(location.pathname);
 
   const activeModules = SYLLABUS_MODULES.filter((m) => m.active);
   const upcomingModules = SYLLABUS_MODULES.filter((m) => !m.active);
@@ -104,10 +112,23 @@ export function Layout({ children }: { children: ReactNode }) {
     m.path === '/lab' ? location.pathname === '/lab' : location.pathname.startsWith(m.path)
   );
 
-  // Close Modules menu on route change, Escape, or outside click
+  // Close Modules menu on route change and keep the active pill scrolled cleanly into view
   useEffect(() => {
     setModulesOpen(false);
-  }, [location.pathname]);
+    const container = tabsRef.current;
+    if (!container) return;
+    const activePill = container.querySelector<HTMLElement>('.nav-pill.active');
+    if (activePill) {
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      activePill.scrollIntoView({
+        block: 'nearest',
+        inline: 'center',
+        behavior: reduced ? 'auto' : 'smooth',
+      });
+    }
+    const timer = window.setTimeout(syncTabEdges, 220);
+    return () => window.clearTimeout(timer);
+  }, [location.pathname, tabsRef, syncTabEdges]);
 
   useEffect(() => {
     if (!modulesOpen) return;
@@ -168,17 +189,47 @@ export function Layout({ children }: { children: ReactNode }) {
       {isLabRoute && (
         <nav className="lab-subbar" aria-label="Lab modules">
           <div className="lab-subbar-inner">
-            <div className="lab-live-tabs">
-              {activeModules.map((mod) => (
-                <NavLink
-                  key={mod.path}
-                  to={mod.path}
-                  end={mod.path === '/lab'}
-                  className={({ isActive }) => `nav-pill${isActive ? ' active' : ''}`}
+            <div
+              className={`lab-tabs-shell${tabsCanLeft ? ' can-left' : ''}${tabsCanRight ? ' can-right' : ''}`}
+            >
+              {tabsCanLeft && (
+                <button
+                  type="button"
+                  className="preset-chevron preset-chevron-left"
+                  onClick={() => scrollTabsByStep(-1)}
+                  aria-label="Scroll lab modules left"
                 >
-                  <span>{mod.label}</span>
-                </NavLink>
-              ))}
+                  <ChevronLeft size={15} aria-hidden="true" />
+                </button>
+              )}
+
+              <div
+                ref={tabsRef}
+                className="lab-live-tabs"
+                onScroll={syncTabEdges}
+              >
+                {activeModules.map((mod) => (
+                  <NavLink
+                    key={mod.path}
+                    to={mod.path}
+                    end={mod.path === '/lab'}
+                    className={({ isActive }) => `nav-pill${isActive ? ' active' : ''}`}
+                  >
+                    <span>{mod.label}</span>
+                  </NavLink>
+                ))}
+              </div>
+
+              {tabsCanRight && (
+                <button
+                  type="button"
+                  className="preset-chevron preset-chevron-right"
+                  onClick={() => scrollTabsByStep(1)}
+                  aria-label="Scroll lab modules right"
+                >
+                  <ChevronRight size={15} aria-hidden="true" />
+                </button>
+              )}
             </div>
 
             <div className="modules-menu-wrap" ref={menuWrapRef}>

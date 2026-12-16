@@ -255,6 +255,35 @@ a {
   gap: 0.6rem;
 }
 
+.lab-tabs-shell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 0%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.lab-tabs-shell .preset-chevron {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  margin: 0;
+  box-shadow: var(--shadow-panel);
+}
+
+.lab-tabs-shell .preset-chevron-left {
+  left: 2px;
+}
+
+.lab-tabs-shell .preset-chevron-right {
+  right: 2px;
+}
+
+.lab-tabs-shell .preset-chevron:active {
+  transform: translateY(-50%) scale(0.94);
+}
+
 .lab-live-tabs {
   display: flex;
   align-items: center;
@@ -263,12 +292,28 @@ a {
   min-width: 0;
   flex-wrap: nowrap;
   overflow-x: auto;
+  scroll-padding-inline: 42px;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
 }
 
 .lab-live-tabs::-webkit-scrollbar {
   display: none;
+}
+
+.lab-tabs-shell.can-left:not(.can-right) .lab-live-tabs {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, black 24px);
+  mask-image: linear-gradient(to right, transparent 0, black 24px);
+}
+
+.lab-tabs-shell.can-right:not(.can-left) .lab-live-tabs {
+  -webkit-mask-image: linear-gradient(to right, black calc(100% - 24px), transparent 100%);
+  mask-image: linear-gradient(to right, black calc(100% - 24px), transparent 100%);
+}
+
+.lab-tabs-shell.can-left.can-right .lab-live-tabs {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, black 24px, black calc(100% - 24px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, black 24px, black calc(100% - 24px), transparent 100%);
 }
 
 .nav-pill {
