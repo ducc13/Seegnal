@@ -1,0 +1,27 @@
+{
+  "name": "Sinepad",
+  "short_name": "Sinepad",
+  "description": "See your signals. An interactive Signals & Systems lab notebook.",
+  "start_url": "/sinepad/",
+  "scope": "/sinepad/",
+  "display": "standalone",
+  "background_color": "#f3f2ee",
+  "theme_color": "#f3f2ee",
+  "icons": [
+    {
+      "src": "/sinepad/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/sinepad/favicon-32x32.png",
+      "sizes": "32x32",
+      "type": "image/png"
+    },
+    {
+      "src": "/sinepad/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

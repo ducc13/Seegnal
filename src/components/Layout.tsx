@@ -79,14 +79,19 @@ export const SYLLABUS_MODULES: SyllabusModule[] = [
 
 function HandDrawnSineMark() {
   return (
-    <svg width="26" height="22" viewBox="0 0 26 22" fill="none" aria-hidden="true">
-      <path
-        d="M2 11 C5.5 2.5, 9.5 2.5, 13 11 C16.5 19.5, 20.5 19.5, 24 11"
+    <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <g
         stroke="var(--pen-input)"
-        strokeWidth="2"
+        strokeWidth="1.85"
         strokeLinecap="round"
-      />
-      <line x1="1" y1="11" x2="25" y2="11" stroke="var(--ink)" strokeOpacity="0.28" strokeWidth="1" />
+        strokeLinejoin="round"
+      >
+        <rect x="4.5" y="6.5" width="19" height="18" rx="2.6" />
+        <line x1="9.5" y1="3.5" x2="9.5" y2="8" />
+        <line x1="14" y1="3.5" x2="14" y2="8" />
+        <line x1="18.5" y1="3.5" x2="18.5" y2="8" />
+        <path d="M7.5 15.8 C9.8 10.6, 12 10.6, 14 15.8 C16 21, 18.2 21, 20.5 15.8" />
+      </g>
     </svg>
   );
 }
