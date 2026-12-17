@@ -207,7 +207,9 @@ export function SignalsLabPage() {
 
   const fallbackMeta: SignalMetadata = {
     title: 'Foundations: Parity, Transformations & Signal Energy vs. Power',
-    latex: String.raw`x_e = \tfrac{1}{2}(x(\cdot)+x(-\cdot)), \quad y = x(a\cdot + b), \quad E = \int |x|^2,\; P = \lim_{T\to\infty}\frac{1}{2T}\int_{-T}^{T}|x|^2`,
+    latex: isCt
+      ? String.raw`x_e = \tfrac{1}{2}(x(t)+x(-t)), \quad y = x(a t + b), \quad E = \int_{-\infty}^{\infty} |x(t)|^2\,dt,\; P = \lim_{T\to\infty}\frac{1}{2T}\int_{-T}^{T}|x(t)|^2\,dt`
+      : String.raw`x_e = \tfrac{1}{2}(x[n]+x[-n]), \quad y = x[a n + b], \quad E = \sum_{n=-\infty}^{\infty} |x[n]|^2,\; P = \lim_{N\to\infty}\frac{1}{2N+1}\sum_{n=-N}^{N}|x[n]|^2`,
     whatsHappening: `Analyzing ${isCt ? 'x(t)' : 'x[n]'} = ${config.expression} across even/odd decomposition, x(a·${isCt ? 't' : 'n'} + b) coordinate transformation, and Energy vs. Power scaling.`,
     why: 'Understanding parity symmetry, order-of-operations for shifting vs scaling, and energy-vs-power classification simplifies every later transform (CTFT, DTFT, Laplace, Z).',
     whatToNotice:

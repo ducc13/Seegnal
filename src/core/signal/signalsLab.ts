@@ -237,14 +237,15 @@ export function evaluateSignalsLab(config: SignalsLabConfig): SignalsLabResult {
 
   const warnings = [...compiled.warnings];
   const isDt = config.domain === 'dt';
+  const rawHalfSpan = Number.isFinite(config.halfSpan) ? Math.abs(config.halfSpan) : (isDt ? 8 : 5);
   const halfSpan = isDt
-    ? Math.max(4, Math.min(60, Math.round(Math.abs(config.halfSpan))))
-    : Math.max(1, Math.min(40, Math.abs(config.halfSpan)));
+    ? Math.max(4, Math.min(60, Math.round(rawHalfSpan)))
+    : Math.max(1, Math.min(40, rawHalfSpan));
 
-  const scaleA = Math.abs(config.scaleA) < 1e-4 ? (config.scaleA < 0 ? -0.1 : 0.1) : config.scaleA;
+  const scaleA = Number.isFinite(config.scaleA) ? config.scaleA : 1;
   const shiftB = Number.isFinite(config.shiftB) ? config.shiftB : 0;
 
-  if (isDt && Math.abs(Math.abs(scaleA) - 1) > 1e-6) {
+  if (isDt && Math.abs(scaleA) > 1e-6 && Math.abs(Math.abs(scaleA) - 1) > 1e-6) {
     warnings.push(
       `In discrete time, x[${scaleA}·n + ${shiftB}] evaluates only at integer indices matching Math.round(${scaleA}·n + ${shiftB}) when rounding non-integer arguments.`
     );
@@ -287,17 +288,21 @@ export function evaluateSignalsLab(config: SignalsLabConfig): SignalsLabResult {
 
     xRe[i] = pos.re;
     xIm[i] = pos.im;
-    // Hermitian-compatible real part: 0.5 * (Re(x(c)) ± Re(x(-c)))
-    evenRe[i] = 0.5 * (pos.re + neg.re);
-    oddRe[i] = 0.5 * (pos.re - neg.re);
+    // Standard Even / Odd decomposition: x_e = 0.5*(x(t)+x(-t)), x_o = 0.5*(x(t)-x(-t))
+    const eRe = 0.5 * (pos.re + neg.re);
+    const eIm = 0.5 * (pos.im + neg.im);
+    const oRe = 0.5 * (pos.re - neg.re);
+    const oIm = 0.5 * (pos.im - neg.im);
+    evenRe[i] = eRe;
+    oddRe[i] = oRe;
 
-    maxEvenDiff = Math.max(maxEvenDiff, Math.abs(pos.re - neg.re));
-    maxOddDiff = Math.max(maxOddDiff, Math.abs(pos.re + neg.re));
+    maxEvenDiff = Math.max(maxEvenDiff, Math.abs(pos.re - neg.re), Math.abs(pos.im - neg.im));
+    maxOddDiff = Math.max(maxOddDiff, Math.abs(pos.re + neg.re), Math.abs(pos.im + neg.im));
 
     const w = isDt ? 1 : (i === 0 || i === nPts - 1 ? 0.5 * dt : dt);
     totalEnergyWindow += (pos.re * pos.re + pos.im * pos.im) * w;
-    evenEnergyWindow += evenRe[i] * evenRe[i] * w;
-    oddEnergyWindow += oddRe[i] * oddRe[i] * w;
+    evenEnergyWindow += (eRe * eRe + eIm * eIm) * w;
+    oddEnergyWindow += (oRe * oRe + oIm * oIm) * w;
 
     // For Time Transformation:
     // Notice x(c + b) intermediate shift vs x(a*c + b) final
@@ -399,8 +404,8 @@ export function evaluateSignalsLab(config: SignalsLabConfig): SignalsLabResult {
     }
   }
 
-  const mappedOriginCoord = -shiftB / scaleA;
-  const mappedUnitCoord = (1 - shiftB) / scaleA;
+  const mappedOriginCoord = Math.abs(scaleA) > 1e-12 ? -shiftB / scaleA : null;
+  const mappedUnitCoord = Math.abs(scaleA) > 1e-12 ? (1 - shiftB) / scaleA : null;
 
   return {
     config: { ...config, halfSpan, scaleA, shiftB },

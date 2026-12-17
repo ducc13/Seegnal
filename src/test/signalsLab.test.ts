@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   SIGNALS_LAB_PRESETS,
+  createDefaultSignalsLabConfig,
   evaluateSignalsLab,
 } from '../core/signal/signalsLab';
 import { decodeSignalsLabFromQuery, encodeSignalsLabToQuery } from '../core/signal/urlCodec';
@@ -71,5 +72,67 @@ describe('CT / DT Signals Lab Engine', () => {
     expect(decoded?.config.scaleA).toBe(preset.scaleA);
     expect(decoded?.config.shiftB).toBe(preset.shiftB);
     expect(decoded?.tab).toBe('transform');
+  });
+
+  it('preserves energy orthogonality and parity for complex signals (exp(j*t), j*sin(t))', () => {
+    const imagOdd = evaluateSignalsLab({
+      ...createDefaultSignalsLabConfig(),
+      domain: 'ct',
+      expression: 'j * sin(t)',
+      halfSpan: 3,
+      params: [],
+    });
+    expect(imagOdd.error).toBeUndefined();
+    expect(imagOdd.xIsComplex).toBe(true);
+    expect(imagOdd.parityLabel).toBe('Odd');
+    expect(imagOdd.evenEnergyWindow + imagOdd.oddEnergyWindow).toBeCloseTo(imagOdd.totalEnergyWindow, 2);
+
+    const complexExp = evaluateSignalsLab({
+      ...createDefaultSignalsLabConfig(),
+      domain: 'ct',
+      expression: 'exp(j * t)',
+      halfSpan: 3,
+      params: [],
+    });
+    expect(complexExp.error).toBeUndefined();
+    expect(complexExp.parityLabel).toBe('Neither');
+    expect(complexExp.evenEnergyWindow + complexExp.oddEnergyWindow).toBeCloseTo(complexExp.totalEnergyWindow, 2);
+  });
+
+  it('handles scaleA = 0 as constant x(b) and covers edge cases (empty, sinc(0), 1/t, tiny/large span)', () => {
+    const zeroScale = evaluateSignalsLab({
+      ...createDefaultSignalsLabConfig(),
+      domain: 'ct',
+      expression: 'cos(t)',
+      halfSpan: 4,
+      scaleA: 0,
+      shiftB: 1,
+      params: [],
+    });
+    expect(zeroScale.config.scaleA).toBe(0);
+    expect(zeroScale.mappedOriginCoord).toBeNull();
+    expect(zeroScale.mappedUnitCoord).toBeNull();
+    expect(zeroScale.transformedRe.every((v) => Math.abs(v - Math.cos(1)) < 1e-9)).toBe(true);
+
+    const empty = evaluateSignalsLab({ ...createDefaultSignalsLabConfig(), expression: '' });
+    expect(empty.error).toBeDefined();
+
+    const sincZero = evaluateSignalsLab({
+      ...createDefaultSignalsLabConfig(),
+      expression: 'sinc(t)',
+      halfSpan: 1,
+      params: [],
+    });
+    const t0Idx = sincZero.coords.findIndex((c) => Math.abs(c) < 1e-9);
+    expect(sincZero.xRe[t0Idx]).toBe(1);
+
+    const divZero = evaluateSignalsLab({
+      ...createDefaultSignalsLabConfig(),
+      expression: '1 / t',
+      halfSpan: 2,
+      params: [],
+    });
+    expect(divZero.error).toBeUndefined();
+    expect(Number.isFinite(divZero.totalEnergyWindow)).toBe(true);
   });
 });
