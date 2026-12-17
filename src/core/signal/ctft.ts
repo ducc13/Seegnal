@@ -110,7 +110,7 @@ export const CTFT_PRESETS: CtftConfig[] = [
         'A flat pulse of width W in time transforms into an oscillating sinc lobe of height W and zero-crossings at ±1/W, ±2/W, … in frequency.',
       why: 'Squeezing a pulse in time forces its corners to change faster, spreading energy across higher frequencies (time-frequency duality: narrower in t ↔ wider in f).',
       whatToNotice:
-        'Scrub W from 1 down to 0.35: the time pulse shrinks while the spectral main lobe widens and drops in peak area.',
+        'Scrub W from 1 down to 0.35: the time pulse shrinks while the spectral main lobe widens and drops in peak height (total area under X(f) stays 1).',
       misconception:
         'In Sinepad, sinc(x) = sin(πx)/(πx), so rect(t) maps cleanly to sinc(f) without extra π factors in Hz.',
     },
