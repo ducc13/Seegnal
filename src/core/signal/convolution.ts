@@ -159,7 +159,14 @@ export function evaluateConvolution(config: ConvolutionConfig): ConvolutionResul
     const tStart = Math.min(config.tMin, config.tMax);
     const tEnd = Math.max(config.tMin, config.tMax);
 
-    if (tauEnd <= tauStart || tEnd <= tStart) {
+    if (
+      !Number.isFinite(tauStart) ||
+      !Number.isFinite(tauEnd) ||
+      !Number.isFinite(tStart) ||
+      !Number.isFinite(tEnd) ||
+      tauEnd <= tauStart ||
+      tEnd <= tStart
+    ) {
       return {
         config,
         tauValues: [],
@@ -174,13 +181,15 @@ export function evaluateConvolution(config: ConvolutionConfig): ConvolutionResul
         yDiscontinuityIndices: [],
         yDiracs: [],
         isComplex: false,
-        warnings: [...warnings, 'Time and integration windows must have max > min.'],
+        warnings: [...warnings, 'Time and integration windows must be finite with max > min.'],
         dtau: 1,
       };
     }
 
-    const nTauIntervals = Math.max(80, Math.min(1200, Math.floor(config.ctGridSteps ?? 800)));
-    const nOutPoints = Math.max(41, Math.min(601, Math.floor(config.ctOutSteps ?? 241)));
+    const rawGridSteps = Number.isFinite(config.ctGridSteps) ? (config.ctGridSteps as number) : 800;
+    const rawOutSteps = Number.isFinite(config.ctOutSteps) ? (config.ctOutSteps as number) : 241;
+    const nTauIntervals = Math.max(80, Math.min(1200, Math.floor(rawGridSteps)));
+    const nOutPoints = Math.max(41, Math.min(601, Math.floor(rawOutSteps)));
 
     const dtau = (tauEnd - tauStart) / nTauIntervals;
     const tauValues: number[] = [];

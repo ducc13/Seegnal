@@ -221,4 +221,130 @@ describe('Convolution engine analytic identities', () => {
     expect(decoded!.config.tauMax).toBe(sample.tauMax);
     expect(decoded!.cursor).toBeCloseTo(0.75, 4);
   });
+
+  it('satisfies commutativity, associativity, delta identity, and N+M-1 support length', () => {
+    // CT commutativity: rect(t) * tri(t - 0.5) === tri(t - 0.5) * rect(t)
+    const ctA = evaluateConvolution(
+      makeConv({
+        domain: 'ct',
+        xExpression: 'rect(t)',
+        hExpression: 'tri(t - 0.5)',
+        tMin: -2,
+        tMax: 3,
+        tauMin: -3,
+        tauMax: 3,
+        ctGridSteps: 600,
+        ctOutSteps: 51,
+      })
+    );
+    const ctB = evaluateConvolution(
+      makeConv({
+        domain: 'ct',
+        xExpression: 'tri(t - 0.5)',
+        hExpression: 'rect(t)',
+        tMin: -2,
+        tMax: 3,
+        tauMin: -3,
+        tauMax: 3,
+        ctGridSteps: 600,
+        ctOutSteps: 51,
+      })
+    );
+    for (let i = 0; i < ctA.outAxis.length; i++) {
+      expect(ctA.yRe[i]).toBeCloseTo(ctB.yRe[i], 2);
+    }
+
+    // DT commutativity, delta identity, and support length N + M - 1
+    // x[n] of length N = 3 on [0, 2], h[n] of length M = 4 on [1, 4]
+    const dtDelta = evaluateConvolution(
+      makeConv({
+        domain: 'dt',
+        xExpression: 'delta(n) + 2*delta(n-1) - delta(n-2)',
+        hExpression: 'delta(n)',
+        nMin: -2,
+        nMax: 6,
+        kMin: -2,
+        kMax: 6,
+      })
+    );
+    expect(dtDelta.yRe[dtDelta.outAxis.indexOf(0)]).toBe(1);
+    expect(dtDelta.yRe[dtDelta.outAxis.indexOf(1)]).toBe(2);
+    expect(dtDelta.yRe[dtDelta.outAxis.indexOf(2)]).toBe(-1);
+    expect(dtDelta.yRe[dtDelta.outAxis.indexOf(3)]).toBe(0);
+
+    const xExpr = 'u(n) - u(n - 3)'; // N = 3 (n = 0, 1, 2)
+    const hExpr = 'u(n - 1) - u(n - 5)'; // M = 4 (n = 1, 2, 3, 4)
+    const dtFwd = evaluateConvolution(
+      makeConv({ domain: 'dt', xExpression: xExpr, hExpression: hExpr, nMin: -1, nMax: 8, kMin: -1, kMax: 8 })
+    );
+    const dtRev = evaluateConvolution(
+      makeConv({ domain: 'dt', xExpression: hExpr, hExpression: xExpr, nMin: -1, nMax: 8, kMin: -1, kMax: 8 })
+    );
+    expect(dtFwd.yRe).toEqual(dtRev.yRe);
+    const nonZeroSupport = dtFwd.yRe.filter((v) => Math.abs(v) > 1e-12);
+    expect(nonZeroSupport.length).toBe(3 + 4 - 1); // N + M - 1 = 6
+
+    // DT associativity: (x * h1) * h2 === x * (h1 * h2)
+    // x = [1, 2], h1 = [1, -1, 1], h2 = [2, 1]
+    const h1Expr = 'delta(n) - delta(n-1) + delta(n-2)';
+    const h2Expr = '2*delta(n) + delta(n-1)';
+    const xh1 = evaluateConvolution(
+      makeConv({ domain: 'dt', xExpression: 'delta(n) + 2*delta(n-1)', hExpression: h1Expr, nMin: 0, nMax: 5, kMin: 0, kMax: 5 })
+    );
+    const h1h2 = evaluateConvolution(
+      makeConv({ domain: 'dt', xExpression: h1Expr, hExpression: h2Expr, nMin: 0, nMax: 5, kMin: 0, kMax: 5 })
+    );
+    const xh1Expr = xh1.outAxis
+      .map((n, i) => `(${xh1.yRe[i]})*delta(n-${n})`)
+      .join(' + ');
+    const h1h2Expr = h1h2.outAxis
+      .map((n, i) => `(${h1h2.yRe[i]})*delta(n-${n})`)
+      .join(' + ');
+    const leftAssoc = evaluateConvolution(
+      makeConv({ domain: 'dt', xExpression: xh1Expr, hExpression: h2Expr, nMin: 0, nMax: 5, kMin: 0, kMax: 5 })
+    );
+    const rightAssoc = evaluateConvolution(
+      makeConv({ domain: 'dt', xExpression: 'delta(n) + 2*delta(n-1)', hExpression: h1h2Expr, nMin: 0, nMax: 5, kMin: 0, kMax: 5 })
+    );
+    expect(leftAssoc.yRe).toEqual(rightAssoc.yRe);
+
+    // CT associativity: (rect * rect) * rect === rect * (rect * rect) -> tri * rect
+    const triConvRect = evaluateConvolution(
+      makeConv({ domain: 'ct', xExpression: 'tri(t)', hExpression: 'rect(t)', tMin: -2, tMax: 2, tauMin: -3, tauMax: 3, ctGridSteps: 600, ctOutSteps: 41 })
+    );
+    const rectConvTri = evaluateConvolution(
+      makeConv({ domain: 'ct', xExpression: 'rect(t)', hExpression: 'tri(t)', tMin: -2, tMax: 2, tauMin: -3, tauMax: 3, ctGridSteps: 600, ctOutSteps: 41 })
+    );
+    for (let i = 0; i < triConvRect.outAxis.length; i++) {
+      expect(triConvRect.yRe[i]).toBeCloseTo(rectConvTri.yRe[i], 2);
+    }
+  });
+
+  it('handles edge cases: empty expression, 1/t, sinc(0), single DT sample, and NaN grid counts', () => {
+    const empty = evaluateConvolution(makeConv({ domain: 'ct', xExpression: '' }));
+    expect(empty.xError).toBeDefined();
+
+    const divZero = evaluateConvolution(
+      makeConv({ domain: 'ct', xExpression: '1/t', hExpression: 'rect(t)', tMin: -1, tMax: 1, tauMin: -1, tauMax: 1, ctGridSteps: 100, ctOutSteps: 41 })
+    );
+    expect(divZero.yRe.every((v) => Number.isFinite(v))).toBe(true);
+
+    const sincAtZero = evaluateConvolution(
+      makeConv({ domain: 'ct', xExpression: 'sinc(t)', hExpression: 'delta(t)', tMin: -1, tMax: 1, tauMin: -2, tauMax: 2, ctOutSteps: 41 })
+    );
+    expect(sincAtZero.yRe[sincAtZero.outAxis.findIndex((t) => Math.abs(t) < 1e-6)]).toBeCloseTo(1, 6);
+
+    const singleDt = evaluateConvolution(
+      makeConv({ domain: 'dt', xExpression: '3*delta(n)', hExpression: '2*delta(n)', nMin: 0, nMax: 0, kMin: 0, kMax: 0 })
+    );
+    expect(singleDt.outAxis).toEqual([0]);
+    expect(singleDt.yRe).toEqual([6]);
+
+    const nanGrid = evaluateConvolution(
+      makeConv({ domain: 'ct', xExpression: 'rect(t)', hExpression: 'rect(t)', ctGridSteps: Number.NaN, ctOutSteps: Number.NaN })
+    );
+    expect(nanGrid.xError).toBeUndefined();
+    expect(nanGrid.outAxis.length).toBeGreaterThanOrEqual(41);
+    expect(nanGrid.yRe.every((v) => Number.isFinite(v))).toBe(true);
+  });
 });
