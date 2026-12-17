@@ -1586,7 +1586,10 @@ export function evaluateCtft(config: CtftConfig): CtftResult {
     timeRegularEnergy += 0.5 * (m0 + m1) * dt;
   }
 
-  const rawNumFreqPoints = Number.isFinite(config.numFreqPoints) ? config.numFreqPoints : 501;
+  const rawNumFreqPoints =
+    typeof config.numFreqPoints === 'number' && Number.isFinite(config.numFreqPoints)
+      ? config.numFreqPoints
+      : 501;
   const nFreq = Math.max(101, Math.min(1001, Math.floor(rawNumFreqPoints)));
   const df = (fEnd - fStart) / (nFreq - 1);
   const freqHzValues: number[] = new Array(nFreq);
