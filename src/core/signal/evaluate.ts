@@ -1,4 +1,4 @@
-import { MAX_SAMPLES } from '../math/conventions';
+import { DEFAULT_CT_SAMPLES, MAX_SAMPLES } from '../math/conventions';
 import { compileSignalExpression } from '../math/parser';
 import type { EvaluatedSignal, SignalDefinition } from './types';
 
@@ -37,6 +37,19 @@ export function evaluateSignal(definition: SignalDefinition): EvaluatedSignal {
   const im: number[] = [];
 
   if (domain === 'ct') {
+    if (!Number.isFinite(tMin) || !Number.isFinite(tMax)) {
+      return {
+        definition,
+        xValues: [],
+        re: [],
+        im: [],
+        diracs: compiled.diracs,
+        discontinuityIndices: [],
+        isComplex: false,
+        warnings: [...warnings, 'Time range bounds must be finite numbers.'],
+        cappedSampleCount: false,
+      };
+    }
     const start = Math.min(tMin, tMax);
     const end = Math.max(tMin, tMax);
     const span = end - start;
@@ -54,7 +67,8 @@ export function evaluateSignal(definition: SignalDefinition): EvaluatedSignal {
       };
     }
 
-    let count = Math.max(2, Math.floor(numSamples));
+    const rawCount = Number.isFinite(numSamples) ? Math.floor(numSamples) : DEFAULT_CT_SAMPLES;
+    let count = Math.max(2, rawCount);
     if (count > MAX_SAMPLES) {
       count = MAX_SAMPLES;
       cappedSampleCount = true;
@@ -72,6 +86,19 @@ export function evaluateSignal(definition: SignalDefinition): EvaluatedSignal {
       im.push(val.im);
     }
   } else {
+    if (!Number.isFinite(nMin) || !Number.isFinite(nMax)) {
+      return {
+        definition,
+        xValues: [],
+        re: [],
+        im: [],
+        diracs: [],
+        discontinuityIndices: [],
+        isComplex: false,
+        warnings: [...warnings, 'Discrete index bounds must be finite integers.'],
+        cappedSampleCount: false,
+      };
+    }
     const startN = Math.ceil(Math.min(nMin, nMax));
     const endN = Math.floor(Math.max(nMin, nMax));
     let count = endN - startN + 1;

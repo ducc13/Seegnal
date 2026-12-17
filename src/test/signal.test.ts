@@ -173,4 +173,30 @@ describe('Signal operations and URL codec', () => {
     expect(diracProps.hasImpulseEnergy).toBe(true);
     expect(diracProps.symmetry).toBe('even');
   });
+
+  it('handles edge cases: empty expression, t=0 in sinc, division by zero, NaN/Infinity, single sample, and NaN numSamples', () => {
+    const emptyRes = evaluateSignal(makeSig({ domain: 'ct', expression: '   ' }));
+    expect(emptyRes.error).toBeDefined();
+    expect(emptyRes.xValues).toEqual([]);
+
+    const divZero = evaluateSignal(
+      makeSig({ domain: 'ct', expression: '1 / t', tMin: -1, tMax: 1, numSamples: 3 })
+    );
+    expect(divZero.re[1]).toBeNaN();
+    expect(divZero.warnings.some((w) => /NaN or Infinity/i.test(w))).toBe(true);
+
+    const singleDt = evaluateSignal(
+      makeSig({ domain: 'dt', expression: 'sinc(n)', nMin: 0, nMax: 0 })
+    );
+    expect(singleDt.xValues).toEqual([0]);
+    expect(singleDt.re).toEqual([1]);
+    expect(computeSignalProperties(singleDt)?.energy).toBe(1);
+
+    const nanSamples = evaluateSignal(
+      makeSig({ domain: 'ct', expression: 'sinc(t)', tMin: -1, tMax: 1, numSamples: Number.NaN })
+    );
+    expect(nanSamples.error).toBeUndefined();
+    expect(nanSamples.xValues.length).toBeGreaterThanOrEqual(2);
+    expect(nanSamples.re.every((v) => Number.isFinite(v))).toBe(true);
+  });
 });
