@@ -504,16 +504,19 @@ export function evaluateDft(config: DftConfig): DftResult {
     warnings.push(...compiled.warnings);
   }
 
-  const fs = config.domain === 'ct' ? Math.max(1e-3, config.sampleRate) : 1;
+  const rawSampleRate = Number.isFinite(config.sampleRate) ? config.sampleRate : 32;
+  const fs = config.domain === 'ct' ? Math.max(1e-3, rawSampleRate) : 1;
   const dt = 1 / fs;
-  let nSamples = Math.max(4, Math.floor(config.numSamples));
+  const rawNumSamples = Number.isFinite(config.numSamples) ? config.numSamples : 32;
+  let nSamples = Math.max(4, Math.floor(rawNumSamples));
   const maxActiveSamples = Math.min(MAX_SAMPLES, MAX_DFT_FFT_SIZE);
   if (nSamples > maxActiveSamples) {
     nSamples = maxActiveSamples;
     warnings.push(`Active sample count N capped at ${maxActiveSamples.toLocaleString()} for responsive FFT evaluation.`);
   }
 
-  const padMult = Math.max(1, Math.floor(config.zeroPadFactor));
+  const rawPad = Number.isFinite(config.zeroPadFactor) ? config.zeroPadFactor : 1;
+  const padMult = Math.max(1, Math.floor(rawPad));
   let nFft = nSamples * padMult;
   if (nFft > MAX_DFT_FFT_SIZE) {
     nFft = MAX_DFT_FFT_SIZE;
@@ -526,10 +529,12 @@ export function evaluateDft(config: DftConfig): DftResult {
   const rawIm = new Array<number>(nSamples);
   let xIsComplex = false;
   let hasNonFinite = false;
+  const nStart = Number.isFinite(config.nStart) ? Math.round(config.nStart) : 0;
+  const tStart = Number.isFinite(config.tStart) ? config.tStart : 0;
 
   for (let i = 0; i < nSamples; i++) {
-    const sampleIdx = config.domain === 'ct' ? i : Math.round(config.nStart) + i;
-    const evalCoord = config.domain === 'ct' ? config.tStart + i * dt : sampleIdx;
+    const sampleIdx = config.domain === 'ct' ? i : nStart + i;
+    const evalCoord = config.domain === 'ct' ? tStart + i * dt : sampleIdx;
     sampleIndices[i] = sampleIdx;
     timeAxis[i] = evalCoord;
     const val = compiled.evaluateAt(evalCoord, paramMap);

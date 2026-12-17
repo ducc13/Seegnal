@@ -243,4 +243,98 @@ describe('DFT / FFT engine, windows & analytic identities', () => {
     expect(decoded!.magScale).toBe('db');
     expect(decoded!.showEnvelope).toBe(false);
   });
+
+  it('verifies odd & even N bin-centered sinusoids, DC & Nyquist bins, fftshift ordering, and scaleByDt Parseval', () => {
+    // Odd N = 15 bin-centered cosine k = 3
+    const oddRes = evaluateDft(
+      makeDft({
+        domain: 'dt',
+        expression: 'cos(2 * pi * 3 * n / 15)',
+        numSamples: 15,
+        nStart: 0,
+        window: 'rect',
+        zeroPadFactor: 1,
+        centered: true,
+      })
+    );
+    expect(oddRes.binIndices).toEqual([-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]);
+    const oddNonZero = oddRes.dftMag.filter((m) => m > 1e-8);
+    expect(oddNonZero.length).toBe(2);
+    expect(oddRes.dftMag[oddRes.binIndices.indexOf(3)]).toBeCloseTo(7.5, 8);
+    expect(oddRes.dftMag[oddRes.binIndices.indexOf(-3)]).toBeCloseTo(7.5, 8);
+
+    // Even N = 16 fftshift ordering, DC bin, and Nyquist bin cos(pi*n)
+    const dcRes = evaluateDft(
+      makeDft({
+        domain: 'dt',
+        expression: '1',
+        numSamples: 16,
+        window: 'rect',
+        zeroPadFactor: 1,
+        centered: true,
+      })
+    );
+    expect(dcRes.binIndices).toEqual([-8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(dcRes.dftMag[dcRes.binIndices.indexOf(0)]).toBeCloseTo(16, 8);
+    expect(dcRes.dftMag.filter((m) => m > 1e-8).length).toBe(1);
+
+    const nyqRes = evaluateDft(
+      makeDft({
+        domain: 'dt',
+        expression: 'cos(pi * n)',
+        numSamples: 16,
+        window: 'rect',
+        zeroPadFactor: 1,
+        centered: true,
+      })
+    );
+    expect(nyqRes.dftMag[nyqRes.binIndices.indexOf(-8)]).toBeCloseTo(16, 8);
+    expect(nyqRes.dftMag.filter((m) => m > 1e-8).length).toBe(1);
+
+    // Parseval with scaleByDt = true in CT mode
+    const scaledCt = evaluateDft(
+      makeDft({
+        domain: 'ct',
+        expression: 'exp(-t^2)',
+        numSamples: 32,
+        sampleRate: 8,
+        window: 'hann',
+        zeroPadFactor: 2,
+        scaleByDt: true,
+      })
+    );
+    expect(scaledCt.windowedTimeEnergy).toBeCloseTo(scaledCt.dftParsevalEnergy, 8);
+  });
+
+  it('handles edge cases: single-sample DFT, empty expression, 1/n, sinc(0), and NaN counts', () => {
+    const single = computeArbitraryDft([3], [-2], 1);
+    expect(single.re[0]).toBeCloseTo(3, 10);
+    expect(single.im[0]).toBeCloseTo(-2, 10);
+
+    const empty = evaluateDft(makeDft({ domain: 'dt', expression: '' }));
+    expect(empty.error).toBeDefined();
+
+    const divZero = evaluateDft(
+      makeDft({ domain: 'dt', expression: '1/n', numSamples: 16, nStart: -8 })
+    );
+    expect(divZero.dftMag.every((v) => Number.isFinite(v))).toBe(true);
+
+    const sincZero = evaluateDft(
+      makeDft({ domain: 'dt', expression: 'sinc(n)', numSamples: 16, nStart: 0 })
+    );
+    expect(sincZero.dftMag[0]).toBeCloseTo(1, 8);
+
+    const nanCfg = evaluateDft(
+      makeDft({
+        domain: 'ct',
+        expression: 'cos(2*pi*2*t)',
+        numSamples: Number.NaN,
+        zeroPadFactor: Number.NaN,
+        sampleRate: Number.NaN,
+      })
+    );
+    expect(nanCfg.error).toBeUndefined();
+    expect(nanCfg.nFft).toBeGreaterThanOrEqual(4);
+    expect(nanCfg.dftMag.every((v) => Number.isFinite(v))).toBe(true);
+  });
 });
