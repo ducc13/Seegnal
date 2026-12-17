@@ -181,8 +181,10 @@ export function evaluateFourierSeries(config: FourierSeriesConfig): FourierSerie
 
   const period = Math.max(0.05, Number.isFinite(config.period) ? config.period : 2);
   const tStart = Number.isFinite(config.tStart) ? config.tStart : -period / 2;
-  const harmonics = Math.max(1, Math.min(60, Math.round(config.harmonics)));
-  const displayPeriods = Math.max(1, Math.min(6, config.displayPeriods || 2));
+  const rawHarmonics = Number.isFinite(config.harmonics) ? config.harmonics : 9;
+  const harmonics = Math.max(1, Math.min(60, Math.round(rawHarmonics)));
+  const rawDisplayPeriods = Number.isFinite(config.displayPeriods) ? config.displayPeriods : 2;
+  const displayPeriods = Math.max(1, Math.min(6, rawDisplayPeriods));
   const fundamentalOmega0 = (2 * Math.PI) / period;
 
   if (config.expression.length > MAX_EXPR_LENGTH) {
@@ -316,11 +318,12 @@ export function evaluateFourierSeries(config: FourierSeriesConfig): FourierSerie
   const rows: FourierCoefficientRow[] = [];
 
   for (let k = 0; k <= harmonics; k++) {
-    const posIdx = k + harmonics; // since kComplex starts at -harmonics
+    const posIdx = harmonics + k; // since kComplex starts at -harmonics
+    const negIdx = harmonics - k;
     const r = cRe[posIdx];
     const im = cIm[posIdx];
-    const a = k === 0 ? r : 2 * r;
-    const b = k === 0 ? 0 : -2 * im;
+    const a = k === 0 ? r : r + cRe[negIdx];
+    const b = k === 0 ? 0 : cIm[negIdx] - im;
     kTrig.push(k);
     aK.push(Math.abs(a) < 1e-10 ? 0 : a);
     bK.push(Math.abs(b) < 1e-10 ? 0 : b);

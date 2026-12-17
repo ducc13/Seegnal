@@ -79,4 +79,73 @@ describe('Fourier Series Engine & Analytic Harmonics', () => {
     expect(decoded?.config.harmonics).toBe(19);
     expect(decoded?.basisMode).toBe('trig');
   });
+
+  it('computes exact trig coefficients for complex signals Re{S_N(t)} = a0 + sum(a_k cos + b_k sin)', () => {
+    const cfg = {
+      ...createDefaultFourierSeriesConfig(),
+      expression: 'exp(j*pi*t)',
+      period: 2,
+      tStart: -1,
+      harmonics: 5,
+    };
+    const res = evaluateFourierSeries(cfg);
+    expect(res.error).toBeUndefined();
+    // exp(j*pi*t) = c_1 e^{j pi t} with c_1 = 1, c_{-1} = 0
+    const idxPos1 = res.kComplex.indexOf(1);
+    const idxNeg1 = res.kComplex.indexOf(-1);
+    expect(res.cRe[idxPos1]).toBeCloseTo(1, 3);
+    expect(res.cRe[idxNeg1]).toBeCloseTo(0, 3);
+    // Real part is cos(pi*t), so a_1 = Re(c_1 + c_{-1}) = 1 (NOT 2*Re(c_1) = 2), b_1 = 0
+    expect(res.aK[1]).toBeCloseTo(1, 3);
+    expect(Math.abs(res.bK[1])).toBeLessThan(1e-3);
+
+    // Purely imaginary j*sin(pi*t) has zero real part => all trig aK, bK for Re{x(t)} must be 0
+    const imagRes = evaluateFourierSeries({
+      ...cfg,
+      expression: 'j*sin(pi*t)',
+    });
+    expect(imagRes.aK.every((v) => Math.abs(v) < 1e-3)).toBe(true);
+    expect(imagRes.bK.every((v) => Math.abs(v) < 1e-3)).toBe(true);
+  });
+
+  it('maintains ~9% Gibbs overshoot across increasing N near square jump', () => {
+    for (const N of [15, 25, 45]) {
+      const sq = {
+        ...FOURIER_PRESETS.find((p) => p.id === 'square-gibbs')!,
+        harmonics: N,
+      };
+      const res = evaluateFourierSeries(sq);
+      const peak = Math.max(...res.sNRe);
+      const overshootFraction = (peak - 1) / 2; // jump is from -1 to +1 (height 2), Wilbraham-Gibbs ~ 0.0895 of jump (17.9% of step 1 -> ~0.179 peak above +1)
+      expect(overshootFraction).toBeGreaterThan(0.08);
+      expect(overshootFraction).toBeLessThan(0.105);
+    }
+  });
+
+  it('handles edge cases: empty expression, 1/t, sinc(t), harmonics=1, and NaN period/harmonics', () => {
+    const empty = evaluateFourierSeries({ ...createDefaultFourierSeriesConfig(), expression: '' });
+    expect(empty.error).toBeDefined();
+
+    const divZero = evaluateFourierSeries({ ...createDefaultFourierSeriesConfig(), expression: '1/t', period: 2, tStart: -1, harmonics: 5 });
+    expect(divZero.sNRe.every((v) => Number.isFinite(v))).toBe(true);
+
+    const sincWave = evaluateFourierSeries({ ...createDefaultFourierSeriesConfig(), expression: 'sinc(t)', period: 2, tStart: -1, harmonics: 5 });
+    expect(sincWave.error).toBeUndefined();
+    expect(sincWave.xRe[sincWave.tValues.findIndex((t) => Math.abs(t) < 1e-2)]).toBeGreaterThan(0.99);
+
+    const minHarm = evaluateFourierSeries({ ...createDefaultFourierSeriesConfig(), harmonics: 1 });
+    expect(minHarm.error).toBeUndefined();
+    expect(minHarm.kComplex).toEqual([-1, 0, 1]);
+
+    const nanCfg = evaluateFourierSeries({
+      ...createDefaultFourierSeriesConfig(),
+      period: Number.NaN,
+      tStart: Number.NaN,
+      harmonics: Number.NaN,
+    });
+    expect(nanCfg.error).toBeUndefined();
+    expect(nanCfg.kComplex.length).toBeGreaterThanOrEqual(3);
+    expect(nanCfg.tValues.length).toBeGreaterThan(0);
+    expect(nanCfg.sNRe.every((v) => Number.isFinite(v))).toBe(true);
+  });
 });
