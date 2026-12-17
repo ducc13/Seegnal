@@ -80,4 +80,107 @@ describe('LTI System Property Tester', () => {
     expect(decoded?.config.rule).toBe(preset.rule);
     expect(decoded?.activeTab).toBe('causality');
   });
+
+  it('classifies CT integrator acc(t) as LTI (linear + time-invariant), causal, having memory, and unstable', () => {
+    const res = evaluateLtiSystem({
+      id: 'ct-acc',
+      name: 'CT Integrator',
+      domain: 'ct',
+      rule: 'acc(t)',
+      shiftAmount: 2,
+    });
+    expect(res.error).toBeUndefined();
+    expect(res.properties.linearity.passed).toBe(true);
+    expect(res.properties['time-invariance'].passed).toBe(true);
+    expect(res.isLti).toBe(true);
+    expect(res.properties.causality.passed).toBe(true);
+    expect(res.properties.memory.passed).toBe(false);
+    expect(res.properties.stability.passed).toBe(false);
+  });
+
+  it('catches small-gain unbounded growth (0.05*acc(n), 0.05*t*x(t)) and small non-causal advances (x(t + 0.01))', () => {
+    const smallAcc = evaluateLtiSystem({
+      id: 'small-acc',
+      name: 'Small Acc',
+      domain: 'dt',
+      rule: '0.05 * acc(n)',
+      shiftAmount: 3,
+    });
+    expect(smallAcc.properties.stability.passed).toBe(false);
+
+    const smallRamp = evaluateLtiSystem({
+      id: 'small-ramp',
+      name: 'Small Ramp',
+      domain: 'ct',
+      rule: '0.05 * t * x(t)',
+      shiftAmount: 2,
+    });
+    expect(smallRamp.properties.stability.passed).toBe(false);
+
+    const smallAdvance = evaluateLtiSystem({
+      id: 'small-adv',
+      name: 'Small Advance',
+      domain: 'ct',
+      rule: 'x(t + 0.01)',
+      shiftAmount: 2,
+    });
+    expect(smallAdvance.properties.causality.passed).toBe(false);
+    expect(smallAdvance.properties.memory.passed).toBe(false);
+
+    const ma = evaluateLtiSystem(LTI_PRESETS.find((p) => p.id === 'moving-avg')!);
+    expect(ma.properties.causality.detail).not.toMatch(/at 0\b/);
+  });
+
+  it('verifies linearity, time-invariance, and edge cases (empty rule, 1/x(t) div-by-zero, sinc(x(t)))', () => {
+    // Deterministic seeded PRNG check of LTI properties across randomized shifts & rules
+    let seed = 42;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return (seed / 0xffffffff) * 4 - 2;
+    };
+    for (let trial = 0; trial < 5; trial++) {
+      const shift = Math.round(rand() * 2) || 2;
+      const ltiDt = evaluateLtiSystem({
+        id: `rand-lti-${trial}`,
+        name: 'Random FIR',
+        domain: 'dt',
+        rule: '0.6 * x[n] - 0.3 * x[n - 1] + 0.1 * x[n - 2]',
+        shiftAmount: shift,
+      });
+      expect(ltiDt.isLti).toBe(true);
+      expect(ltiDt.properties.causality.passed).toBe(true);
+      expect(ltiDt.properties.stability.passed).toBe(true);
+    }
+
+    const empty = evaluateLtiSystem({
+      id: 'empty',
+      name: 'Empty',
+      domain: 'ct',
+      rule: '   ',
+      shiftAmount: 2,
+    });
+    expect(empty.error).toBeDefined();
+
+    const divZero = evaluateLtiSystem({
+      id: 'div0',
+      name: 'DivZero',
+      domain: 'ct',
+      rule: '1 / x(t)',
+      shiftAmount: 2,
+    });
+    expect(divZero.error).toBeUndefined();
+    expect(divZero.properties.stability.passed).toBe(false);
+
+    const sincSys = evaluateLtiSystem({
+      id: 'sinc-sys',
+      name: 'Sinc Sys',
+      domain: 'ct',
+      rule: 'sinc(x(t))',
+      shiftAmount: 2,
+    });
+    expect(sincSys.error).toBeUndefined();
+    expect(sincSys.properties.linearity.passed).toBe(false);
+    expect(sincSys.properties['time-invariance'].passed).toBe(true);
+    expect(sincSys.properties.memory.passed).toBe(true);
+  });
 });

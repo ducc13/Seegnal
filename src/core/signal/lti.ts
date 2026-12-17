@@ -63,7 +63,7 @@ export const LTI_PRESETS: LtiSystemConfig[] = [
       whatToNotice:
         'Click through all 5 tabs: Linearity and Time-Invariance show identical overlapping output curves, while Memory shows response leaking into n = 1 after an impulse at n = 0.',
       misconception:
-        'Requiring memory (dependance on past inputs like x[n−1]) does NOT violate causality—only depending on FUTURE inputs like x[n+1] breaks causality.',
+        'Requiring memory (dependence on past inputs like x[n−1]) does NOT violate causality—only depending on FUTURE inputs like x[n+1] breaks causality.',
     },
   },
   {
@@ -309,28 +309,51 @@ function compileSystemRule(
 
 function makeAccumulator(domain: SignalDomain, xFn: (u: number) => number): (u: number) => number {
   if (domain === 'dt') {
+    const kStart = -250;
+    const prefix: number[] = [0];
+    let maxCachedK = kStart - 1;
     return (nEnd: number) => {
       const kEnd = Math.round(nEnd);
-      const kStart = -250;
       if (kEnd < kStart) return 0;
-      let sum = 0;
-      for (let k = kStart; k <= kEnd; k++) {
-        sum += xFn(k);
+      while (maxCachedK < kEnd && maxCachedK < 5000) {
+        maxCachedK++;
+        const val = xFn(maxCachedK);
+        prefix.push(prefix[prefix.length - 1] + (Number.isFinite(val) ? val : 0));
+      }
+      if (kEnd <= maxCachedK) {
+        return prefix[kEnd - kStart + 1];
+      }
+      let sum = prefix[prefix.length - 1];
+      for (let k = maxCachedK + 1; k <= kEnd; k++) {
+        const val = xFn(k);
+        sum += Number.isFinite(val) ? val : 0;
       }
       return sum;
     };
   }
+
+  // CT running integral with uniform-step trapezoidal prefix cache for shift-invariant accuracy
+  const tStart = -60;
+  const step = 0.01;
+  const prefix: number[] = [0];
+  const fSamples: number[] = [(() => { const v = xFn(tStart); return Number.isFinite(v) ? v : 0; })()];
   return (tEnd: number) => {
-    const tStart = -60;
-    if (tEnd <= tStart) return 0;
-    const steps = 240;
-    const dt = (tEnd - tStart) / steps;
-    let sum = 0;
-    for (let i = 0; i <= steps; i++) {
-      const w = i === 0 || i === steps ? 0.5 * dt : dt;
-      sum += w * xFn(tStart + i * dt);
+    if (!Number.isFinite(tEnd) || tEnd <= tStart) return 0;
+    const exactSteps = (tEnd - tStart) / step;
+    const fullIdx = Math.min(30000, Math.floor(exactSteps));
+    while (fSamples.length <= fullIdx) {
+      const idx = fSamples.length;
+      const v = xFn(tStart + idx * step);
+      const fv = Number.isFinite(v) ? v : 0;
+      fSamples.push(fv);
+      prefix.push(prefix[idx - 1] + 0.5 * step * (fSamples[idx - 1] + fv));
     }
-    return sum;
+    const baseT = tStart + fullIdx * step;
+    const rem = Math.max(0, tEnd - baseT);
+    if (rem <= 1e-12) return prefix[fullIdx];
+    const vEnd = xFn(tEnd);
+    const fEnd = Number.isFinite(vEnd) ? vEnd : 0;
+    return prefix[fullIdx] + 0.5 * rem * (fSamples[fullIdx] + fEnd);
   };
 }
 
@@ -391,7 +414,7 @@ export function evaluateLtiSystem(config: LtiSystemConfig): LtiEvaluationResult 
         linearity: emptyProp('linearity', 'Linearity'),
         'time-invariance': emptyProp('time-invariance', 'Time-Invariance'),
         causality: emptyProp('causality', 'Causality'),
-        memory: emptyProp('memory', 'Memoryless'),
+        memory: emptyProp('memory', 'Memory'),
         stability: emptyProp('stability', 'BIBO Stable'),
       },
       warnings,
@@ -437,7 +460,7 @@ export function evaluateLtiSystem(config: LtiSystemConfig): LtiEvaluationResult 
   const shift = domain === 'ct' ? config.shiftAmount || 2 : Math.round(config.shiftAmount || 3);
   const pulseBase = (u: number) =>
     domain === 'ct'
-      ? Math.exp(-u * u) * (u >= -0.5 ? 1 : 0.4)
+      ? Math.exp(-u * u) * (0.4 + 0.6 / (1 + Math.exp(-6 * (u + 0.5))))
       : u >= 0 && u <= 4 ? 1 - 0.15 * u : 0;
   const yShiftedIn = evalSeries(compiled, domain, coords, (u) => pulseBase(u - shift));
   const shiftedEvalCoords = coords.map((c) => c - shift);
@@ -450,21 +473,23 @@ export function evaluateLtiSystem(config: LtiSystemConfig): LtiEvaluationResult 
   const zeroIn = () => 0;
   let maxCausalLeak = 0;
   let leakCenter = 0;
+  const causalEpsList = domain === 'ct' ? [1e-3, 0.05] : [1];
   for (const cStar of cTests) {
     const baseOut = compiled.evaluate(cStar, zeroIn, makeAccumulator(domain, zeroIn));
-    const eps = domain === 'ct' ? 0.05 : 1;
-    const futureProbes = [
-      (u: number) => (u >= cStar + eps - 1e-9 ? 1 : 0),
-      (u: number) => (u >= cStar + eps - 1e-9 ? Math.sin(1.37 * u) + 0.6 : 0),
-    ];
-    for (const futureIn of futureProbes) {
-      const pertOut = compiled.evaluate(cStar, futureIn, makeAccumulator(domain, futureIn));
-      const diff = Number.isFinite(baseOut) && Number.isFinite(pertOut)
-        ? Math.abs(pertOut - baseOut)
-        : Number.isFinite(baseOut) === Number.isFinite(pertOut) ? 0 : Infinity;
-      if (diff > maxCausalLeak) {
-        maxCausalLeak = diff;
-        leakCenter = cStar;
+    for (const eps of causalEpsList) {
+      const futureProbes = [
+        (u: number) => (u >= cStar + eps - 1e-9 ? 1 : 0),
+        (u: number) => (u >= cStar + eps - 1e-9 ? Math.sin(1.37 * u) + 0.6 : 0),
+      ];
+      for (const futureIn of futureProbes) {
+        const pertOut = compiled.evaluate(cStar, futureIn, makeAccumulator(domain, futureIn));
+        const diff = Number.isFinite(baseOut) && Number.isFinite(pertOut)
+          ? Math.abs(pertOut - baseOut)
+          : Number.isFinite(baseOut) === Number.isFinite(pertOut) ? 0 : Infinity;
+        if (diff > maxCausalLeak) {
+          maxCausalLeak = diff;
+          leakCenter = cStar;
+        }
       }
     }
   }
@@ -478,7 +503,7 @@ export function evaluateLtiSystem(config: LtiSystemConfig): LtiEvaluationResult 
   // ---- 4. Memorylessness: changing input away from c* (past or future) must NOT alter y(c*) ----
   let maxMemoryLeak = 0;
   for (const cStar of cTests) {
-    const memEps = domain === 'ct' ? 0.02 : 0.4;
+    const memEps = domain === 'ct' ? 1e-4 : 0.4;
     const pointOnly = (u: number) => (Math.abs(u - cStar) <= memEps ? 0.7 : 0);
     const pointOut = compiled.evaluate(cStar, pointOnly, makeAccumulator(domain, pointOnly));
     const awayProbes = [
@@ -515,6 +540,8 @@ export function evaluateLtiSystem(config: LtiSystemConfig): LtiEvaluationResult 
   const checkGrowthOrNan = (arr: number[]) => {
     let hasNan = false;
     let firstQuarterMax = 0;
+    let secondQuarterMax = 0;
+    let thirdQuarterMax = 0;
     let lastQuarterMax = 0;
     const q = Math.floor(arr.length / 4);
     for (let i = 0; i < arr.length; i++) {
@@ -524,9 +551,16 @@ export function evaluateLtiSystem(config: LtiSystemConfig): LtiEvaluationResult 
         break;
       }
       if (i > 2 && i < q + 5) firstQuarterMax = Math.max(firstQuarterMax, v);
+      else if (i >= q && i < 2 * q) secondQuarterMax = Math.max(secondQuarterMax, v);
+      else if (i >= 2 * q && i < 3 * q) thirdQuarterMax = Math.max(thirdQuarterMax, v);
       if (i >= arr.length - q) lastQuarterMax = Math.max(lastQuarterMax, v);
     }
-    const unboundedGrowth = lastQuarterMax > Math.max(15, firstQuarterMax * 2.4);
+    const sustainedGrowth =
+      thirdQuarterMax > secondQuarterMax * 1.12 &&
+      lastQuarterMax > thirdQuarterMax * 1.12 &&
+      lastQuarterMax > 1e-3;
+    const unboundedGrowth =
+      lastQuarterMax > firstQuarterMax * 2.4 && (lastQuarterMax > 15 || sustainedGrowth);
     return { hasNan, unboundedGrowth, maxSeen: Math.max(firstQuarterMax, lastQuarterMax) };
   };
 
@@ -574,7 +608,7 @@ export function evaluateLtiSystem(config: LtiSystemConfig): LtiEvaluationResult 
         passed: causalPassed,
         verdict: causalPassed ? 'Causal' : 'Non-Causal',
         detail: causalPassed
-          ? 'No future input dependency detected; unit step turning on at 0 leaves outputs before 0 untouched.'
+          ? `No future input dependency detected; unit step turning on at ${turnOn} leaves outputs before ${turnOn} untouched.`
           : `Detected future-input dependency: perturbing future samples shifted y(${leakCenter}) by ${Number.isFinite(maxCausalLeak) ? maxCausalLeak.toFixed(3) : '∞'} before the step arrived.`,
         coords,
         seriesALabel: 'T{u}',
