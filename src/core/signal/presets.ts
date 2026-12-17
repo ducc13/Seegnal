@@ -25,7 +25,7 @@ export const SIGNAL_PRESETS: SignalDefinition[] = [
       whatToNotice:
         'Notice the sharp jump at t = 0: Sinepad breaks the line across the discontinuity instead of drawing a fake diagonal ramp.',
       misconception:
-        'A damped sinusoid is NOT periodic—even though it oscillates, its energy is finite and its spectrum is continuous, not discrete harmonics.',
+        'A damped sinusoid is NOT periodic—even though it oscillates, its energy is finite for a > 0 (continuous spectrum); at a = 0 it becomes a causal power signal with infinite energy.',
     },
   },
   {
@@ -97,7 +97,7 @@ export const SIGNAL_PRESETS: SignalDefinition[] = [
       latex: String.raw`x(t) = e^{j 2\pi f t}\,\operatorname{rect}(t/4)`,
       whatsHappening:
         'By Euler’s formula, exp(j·2πft) = cos(2πft) + j·sin(2πft). Here it is windowed to [-2, 2].',
-      why: 'Complex exponentials are eigenfunctions of LTI systems—their frequency never changes, only their magnitude and phase.',
+      why: 'The unwindowed complex exponential e^{j·2πft} is an LTI eigenfunction (preserving frequency up to magnitude and phase); this windowed version is only approximately one away from the window edges.',
       whatToNotice:
         'Toggle between Real/Imag and Magnitude/Phase: inside [-2, 2], the magnitude |x(t)| is constant (1) while the phase wraps linearly!',
       misconception:

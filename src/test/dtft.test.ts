@@ -262,4 +262,37 @@ describe('DTFT Engine & Analytic Identities', () => {
     expect(nanBounds.error).toBeUndefined();
     expect(nanBounds.nValues).toEqual([]);
   });
+
+  it('verifies cos((2*pi - w0)*n) === cos(w0*n) and folding across pi for dt-cosine', () => {
+    const preset = DTFT_PRESETS.find((p) => p.id === 'dt-cosine')!;
+    const w0Slider = preset.params.find((p) => p.name === 'w0')!;
+    expect(w0Slider.max).toBeGreaterThanOrEqual(6.2);
+
+    const wHigh = 4.2; // > pi, folds back to 2*pi - 4.2 ≈ 2.083185
+    const wFold = 2 * Math.PI - wHigh;
+    const highRes = evaluateDtft({
+      ...preset,
+      omegaMin: -Math.PI,
+      omegaMax: Math.PI,
+      params: [{ ...w0Slider, value: wHigh }],
+    });
+    const foldRes = evaluateDtft({
+      ...preset,
+      omegaMin: -Math.PI,
+      omegaMax: Math.PI,
+      params: [{ ...w0Slider, value: wFold }],
+    });
+
+    for (let i = 0; i < highRes.nValues.length; i++) {
+      expect(highRes.xRe[i]).toBeCloseTo(foldRes.xRe[i], 10);
+    }
+    for (let i = 0; i < highRes.numRe.length; i++) {
+      expect(highRes.numRe[i]).toBeCloseTo(foldRes.numRe[i], 10);
+      expect(highRes.numIm[i]).toBeCloseTo(foldRes.numIm[i], 10);
+    }
+    expect(highRes.analytic!.spectralDiracs.map((d) => d.positionRad).sort((a, b) => a - b)).toEqual([
+      expect.closeTo(-wFold, 5),
+      expect.closeTo(wFold, 5),
+    ]);
+  });
 });

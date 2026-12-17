@@ -105,7 +105,7 @@ export const SIGNALS_LAB_PRESETS: SignalsLabConfig[] = [
       title: 'Decaying Exponential ↔ Finite-Energy Signal (E < ∞, P = 0)',
       latex: String.raw`E = \int_{-\infty}^{\infty} e^{-2at}u(t)\,dt = \frac{1}{2a} < \infty \implies P = \lim_{T\to\infty}\frac{E}{2T} = 0`,
       whatsHappening:
-        'As window half-width T expands from 1 to 20 s, cumulative energy E(T) levels off smoothly to 1/(2a) = 0.500 while average power P(T) sinks toward 0.',
+        'As window half-width T expands from 1 to 20 s, cumulative energy E(T) levels off smoothly to 1/(2a) (= 0.500 for a = 1) while average power P(T) sinks toward 0.',
       why: 'Square-integrable decaying pulses carry finite total energy across all eternity, so dividing finite E by an infinite duration 2T gives zero average power.',
       whatToNotice:
         'Open the "Energy vs. Power" tab: look how cumulative energy plateaus flat while average power decays as 1/T.',

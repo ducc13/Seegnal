@@ -164,7 +164,7 @@ export const DTFT_PRESETS: DtftConfig[] = [
     freqUnit: 'rad',
     omegaMin: -2 * Math.PI,
     omegaMax: 2 * Math.PI,
-    params: [{ name: 'w0', label: 'Freq ω₀ (rad)', value: 1.2, min: 0.2, max: 2.9, step: 0.05 }],
+    params: [{ name: 'w0', label: 'Freq ω₀ (rad)', value: 1.2, min: 0.2, max: 6.2, step: 0.05 }],
     metadata: {
       title: 'Discrete-Time Cosine ↔ 2π-Periodic Spectral Impulses',
       latex: String.raw`\cos(\hat{\omega}_0 n) \;\xleftrightarrow{\;\text{DTFT}\;}\; \pi\sum_{k=-\infty}^{\infty}\left[\delta(\hat{\omega} - \hat{\omega}_0 - 2\pi k) + \delta(\hat{\omega} + \hat{\omega}_0 - 2\pi k)\right]`,
@@ -172,7 +172,7 @@ export const DTFT_PRESETS: DtftConfig[] = [
         'An eternal discrete cosine transforms into pairs of π-weighted Dirac impulses at ±ω₀ repeated every 2π across frequency, while finite-window evaluation smears them into Dirichlet lobes.',
       why: 'Evaluating only [n_min, n_max] truncates an infinite-energy tone to N samples, producing peak amplitude ≈ N/2 instead of true infinite Dirac spikes.',
       whatToNotice:
-        'Look at the Dirac arrows every 2π: pushing ω₀ past π reflects the aliased replica at 2π − ω₀ right back into [−π, π]!',
+        'Look at the Dirac arrows every 2π: pushing ω₀ past π moves the aliased replica at 2π − ω₀ right back into [−π, π], because cos((2π − ω₀)n) = cos(ω₀n) is the exact same DT sequence so the spectrum repeats!',
       misconception:
         'DT cosine spectra never stop at ±ω₀—spectral copies exist at every ω̂ = ±ω₀ + 2πk forever.',
     },
@@ -196,7 +196,7 @@ export const DTFT_PRESETS: DtftConfig[] = [
       whatToNotice:
         'Switch to Re / Im view: the red Im{X} trace sits flat on zero across the entire frequency axis.',
       misconception:
-        'Causal signals (like a^n u[n]) cannot have zero phase; only even symmetric signals have purely real DTFTs.',
+        'A real signal has a purely real DTFT only if it is even, x[n] = x[−n] (or conjugate-symmetric x[n] = x*[−n] when complex). A causal signal can only be even if it is a scaled impulse at n = 0, so other causal signals always have non-zero phase.',
     },
   },
   {

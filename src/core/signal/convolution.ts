@@ -715,7 +715,7 @@ export const CONVOLUTION_PRESETS: ConvolutionConfig[] = [
       whatToNotice:
         'Compare the jagged input x(τ) against the smoother output y(t).',
       misconception:
-        'Time-domain smoothing IS frequency-domain low-pass filtering — you will see in CTFT that rect(2t) multiplies the spectrum by a narrow sinc!',
+        'Time-domain smoothing IS frequency-domain low-pass filtering: short in time means wide in frequency, so our 0.5 s boxcar multiplies the spectrum by a wide sinc(f/2) whose first null sits at 2 Hz.',
     },
   },
   {

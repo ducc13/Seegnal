@@ -133,7 +133,7 @@ export const FOURIER_PRESETS: FourierSeriesConfig[] = [
       latex: String.raw`x(t) = \frac{8}{\pi^2}\sum_{m=0}^{\infty}\frac{\cos((2m+1)\pi t)}{(2m+1)^2}`,
       whatsHappening:
         'Even with just N = 5 or 7 harmonics, S_N(t) hugs the triangle wave almost seamlessly with zero Gibbs overshoot!',
-      why: 'A triangle wave is continuous everywhere (only its slope changes sign at corners), forcing its Fourier coefficients to decay much faster (as 1/k²) so 99.8%+ of signal power fits in the first 3 odd harmonics.',
+      why: 'A triangle wave is continuous everywhere (only its slope changes sign at corners), forcing its Fourier coefficients to decay rapidly as 1/k² so the first three odd harmonics (harmonic indices k = 1, 3, 5, regardless of the N slider) carry 99.9% of the power.',
       whatToNotice:
         'Compare "Power captured" and "RMSE" against Square Wave at identical N = 5: triangle captures >99.7% vs ~93% for square.',
       misconception:
