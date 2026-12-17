@@ -364,8 +364,16 @@ export function evaluateZTransform(config: ZTransformConfig): ZTransformResult {
   }
 
   // Polynomial coefficients in w = z^-1
-  const rawNumC = polyFromRoots(expandedZeros).map((c) => cScale(c, config.gain));
+  const safeGain = Number.isFinite(config.gain) ? config.gain : 1;
+  const rawNumC = polyFromRoots(expandedZeros).map((c) => cScale(c, safeGain));
   const rawDenC = polyFromRoots(nonzeroPoles);
+  const hasUnpairedComplex =
+    rawNumC.some((c) => Math.abs(c.im) > 1e-6) || rawDenC.some((c) => Math.abs(c.im) > 1e-6);
+  if (hasUnpairedComplex) {
+    warnings.push(
+      'Unpaired complex pole/zero detected — H(z) polynomial coefficients assume conjugate pairs (real h[n] uses complex evaluation while B/A coefficients show real parts).'
+    );
+  }
   const numCoeffs = rawNumC.map((c) => c.re);
   const denCoeffs = rawDenC.map((c) => c.re);
   const isFir = nonzeroPoles.length === 0;
@@ -415,14 +423,16 @@ export function evaluateZTransform(config: ZTransformConfig): ZTransformResult {
   const rocLabel =
     rocOuter === Infinity
       ? rocInner === 0
-        ? '|z| > 0 (Entire z-plane except 0)'
+        ? expandedZeros.length === 0
+          ? 'Entire z-plane'
+          : '|z| > 0 (Entire z-plane except 0)'
         : `|z| > ${fmtR(rocInner)}`
       : rocInner === 0
         ? `|z| < ${fmtR(rocOuter)}`
         : `${fmtR(rocInner)} < |z| < ${fmtR(rocOuter)}`;
 
   const isUnitCircleInRoc = rocInner < 1 - 1e-6 && rocOuter > 1 + 1e-6;
-  const isCausal = effectiveMode === 'causal';
+  const isCausal = effectiveMode === 'causal' || isFir;
   const isBiboStable = isUnitCircleInRoc;
 
   if (!isBiboStable) {
@@ -453,7 +463,7 @@ export function evaluateZTransform(config: ZTransformConfig): ZTransformResult {
     omegaValues[k] = w;
     // Evaluate z = e^{jw} directly via rational product H(z) = gain * prod(1 - z_i * e^{-jw}) / prod(1 - p_j * e^{-jw})
     const ejNegW: Cpx = { re: Math.cos(w), im: -Math.sin(w) };
-    let num: Cpx = { re: config.gain, im: 0 };
+    let num: Cpx = { re: safeGain, im: 0 };
     for (const z of expandedZeros) {
       num = cMul(num, cSub(C1, cMul({ re: z.re, im: z.im }, ejNegW)));
     }
@@ -491,9 +501,11 @@ export function evaluateZTransform(config: ZTransformConfig): ZTransformResult {
   }
 
   // ---- Exact Impulse Response h[n] over [nMin, nMax] ----
-  const nLo = Math.round(Math.min(config.nMin, config.nMax));
-  const nHi = Math.round(Math.max(config.nMin, config.nMax));
-  const count = Math.min(2001, nHi - nLo + 1);
+  const rawNMin = Number.isFinite(config.nMin) ? config.nMin : -4;
+  const rawNMax = Number.isFinite(config.nMax) ? config.nMax : 20;
+  const nLo = Math.round(Math.min(rawNMin, rawNMax));
+  const nHi = Math.round(Math.max(rawNMin, rawNMax));
+  const count = Math.max(1, Math.min(2001, nHi - nLo + 1));
   const nValues = new Array<number>(count);
   const hRe = new Array<number>(count).fill(0);
   const hIm = new Array<number>(count).fill(0);

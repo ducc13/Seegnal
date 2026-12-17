@@ -6,6 +6,7 @@ import {
   Z_PRESETS,
   createDefaultZTransformConfig,
   evaluateZTransform,
+  findPolynomialRoots,
   polyCoeffsToZTransform,
   trySignalToZTransform,
   zTransformToSignalExpr,
@@ -254,5 +255,81 @@ describe('Z-Transform Engine & ROC Identities', () => {
     });
     expect(bad.config).toBeUndefined();
     expect(bad.error).toContain('a[0]');
+  });
+
+  it('treats FIR systems as causal regardless of rocMode, gives Entire z-plane for H(z)=K, and warns on unpaired complex roots', () => {
+    const firAnti = evaluateZTransform({
+      ...createDefaultZTransformConfig(),
+      zeros: [{ id: 'z1', re: 0.5, im: 0, conjugatePair: false }],
+      poles: [],
+      rocMode: 'anticausal',
+    });
+    expect(firAnti.isCausal).toBe(true);
+    expect(firAnti.isBiboStable).toBe(true);
+    expect(firAnti.rocLabel).toContain('|z| > 0');
+
+    const pureGain = evaluateZTransform({
+      ...createDefaultZTransformConfig(),
+      zeros: [],
+      poles: [],
+      gain: 2.5,
+      rocMode: 'causal',
+    });
+    expect(pureGain.rocLabel).toBe('Entire z-plane');
+    expect(pureGain.isCausal).toBe(true);
+    expect(pureGain.isBiboStable).toBe(true);
+
+    const unpaired = evaluateZTransform({
+      ...createDefaultZTransformConfig(),
+      zeros: [],
+      poles: [{ id: 'p1', re: 0, im: 0.5, conjugatePair: false }],
+      rocMode: 'causal',
+    });
+    expect(unpaired.warnings.some((w) => /conjugate|complex/i.test(w))).toBe(true);
+  });
+
+  it('computes improper anti-causal inverse Z-transform, repeated polynomial roots, and edge cases', () => {
+    // H(z) = (1 + 0.9 z^-1) / (1 - 0.75 z^-1) = -1.2 + 2.2 / (1 - 0.75 z^-1)
+    // Anti-causal ROC |z| < 0.75: h[0] = -1.2, h[n] = -2.2 * 0.75^n for n <= -1, 0 for n >= 1
+    const improperAnti = evaluateZTransform({
+      ...createDefaultZTransformConfig(),
+      zeros: [{ id: 'z1', re: -0.9, im: 0, conjugatePair: false }],
+      poles: [{ id: 'p1', re: 0.75, im: 0, conjugatePair: false }],
+      rocMode: 'anticausal',
+      nMin: -3,
+      nMax: 2,
+    });
+    expect(improperAnti.hRe[improperAnti.nValues.indexOf(-2)]).toBeCloseTo(-2.2 / (0.75 * 0.75), 4);
+    expect(improperAnti.hRe[improperAnti.nValues.indexOf(-1)]).toBeCloseTo(-2.2 / 0.75, 4);
+    expect(improperAnti.hRe[improperAnti.nValues.indexOf(0)]).toBeCloseTo(-1.2, 4);
+    expect(improperAnti.hRe[improperAnti.nValues.indexOf(1)]).toBeCloseTo(0, 6);
+
+    // Repeated root solver check: (1 - 0.5 w)^2 = 1 - w + 0.25 w^2
+    const repeatedRoots = findPolynomialRoots([1, -1, 0.25], 'pole');
+    expect(repeatedRoots).toHaveLength(2);
+    expect(repeatedRoots[0].re).toBeCloseTo(0.5, 4);
+    expect(repeatedRoots[1].re).toBeCloseTo(0.5, 4);
+
+    // Edge cases: gain = 0, single-sample [0, 0], large nMax = 2000
+    const zeroGain = evaluateZTransform({ ...createDefaultZTransformConfig(), gain: 0 });
+    expect(zeroGain.freqMag.every((v) => v === 0)).toBe(true);
+    expect(zeroGain.hRe.every((v) => v === 0)).toBe(true);
+
+    const single = evaluateZTransform({ ...createDefaultZTransformConfig(), nMin: 0, nMax: 0 });
+    expect(single.nValues).toEqual([0]);
+    expect(single.hRe).toHaveLength(1);
+
+    const largeRange = evaluateZTransform({ ...createDefaultZTransformConfig(), nMin: 0, nMax: 2000 });
+    expect(largeRange.nValues.length).toBeGreaterThan(0);
+    expect(largeRange.hRe.every((v) => Number.isFinite(v))).toBe(true);
+
+    const nanBounds = evaluateZTransform({
+      ...createDefaultZTransformConfig(),
+      nMin: Number.NaN,
+      nMax: Number.NaN,
+      gain: Number.NaN,
+    });
+    expect(nanBounds.nValues.length).toBeGreaterThan(0);
+    expect(nanBounds.hRe.every((v) => Number.isFinite(v))).toBe(true);
   });
 });
