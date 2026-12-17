@@ -1,10 +1,10 @@
-# Seegnal
+# Sinepad
 
-> **See your signals!**
+> **See your signals.**
 
 An open-source, 100% client-side interactive **Signals & Systems** learning lab built to help students build intuition—not just memorize formulas. Type your own continuous-time or discrete-time signal, scrub parameters live, and see what happens and **why**.
 
-- **Live site:** https://ducc13.github.io/Seegnal/
+- **Live site:** https://ducc13.github.io/sinepad/
 - **License:** MIT
 
 ## Interactive Modules

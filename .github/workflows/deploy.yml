@@ -1,4 +1,4 @@
-name: Deploy Seegnal to GitHub Pages
+name: Deploy Sinepad to GitHub Pages
 
 on:
   push:

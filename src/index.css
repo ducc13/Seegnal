@@ -1634,7 +1634,7 @@ input[type='range'].range-output::-moz-range-thumb {
 }
 
 .math-limit {
-  font-size: 0.68em;
+  font-size: 0.75rem;
   line-height: 1.05;
   white-space: nowrap;
 }

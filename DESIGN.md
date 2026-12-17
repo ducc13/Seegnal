@@ -1,6 +1,6 @@
 ---
-name: Seegnal
-description: "See your signals! Graph paper / lab notebook design system for an interactive Signals & Systems playground."
+name: Sinepad
+description: "See your signals. Graph paper / lab notebook design system for an interactive Signals & Systems playground."
 colors:
   paper-light: "#f3f2ee"
   paper-card-light: "#fbfaf7"
@@ -89,13 +89,13 @@ components:
     height: "44px"
 ---
 
-# Design System: Seegnal
+# Design System: Sinepad
 
 ## Overview
 
 **Creative North Star: "The Graph-Paper Lab Notebook"**
 
-Seegnal looks and feels like a student's well-kept engineering notebook rather than a dark-mode software dashboard. Neutral light grey-white graph paper (`#F3F2EE`) is the default, paired with a neutral graphite "night" notebook mode (`#1A1C1E`), subtle square grid lines generated with CSS repeating gradients, blue-black ink (`#1F2430`), and three fixed pen colours used consistently across every plot, legend, equation, and action.
+Sinepad looks and feels like a student's well-kept engineering notebook rather than a dark-mode software dashboard. Neutral light grey-white graph paper (`#F3F2EE`) is the default, paired with a neutral graphite "night" notebook mode (`#1A1C1E`), subtle square grid lines generated with CSS repeating gradients, blue-black ink (`#1F2430`), and three fixed pen colours used consistently across every plot, legend, equation, and action.
 
 - **Mood:** Calm, studious, tactile, precise.
 - **Confirmed Rejections:** No saturated cyan/navy, no brown/sepia cast, no pure stark white (`#FFFFFF`), no neon glows, no glass blur, no gradient text, no decorative wave backdrops, and no entrance fade-ups.
@@ -119,7 +119,7 @@ All color variables live in `src/styles/tokens.css`.
 - **Monospace (`JetBrains Mono`, `tabular-nums`):** Expression inputs, axis tick values, and live numeric readouts.
 - **Handwriting (`Caveat`):** Reserved **strictly** for short margin notes (`MarginNote.tsx`, a few words each) with hand-drawn SVG arrows—never for body copy.
 - **KaTeX:** Mathematical formulas.
-- **Wordmark:** Plain `Seegnal` in single-color `Source Serif 4` next to a small hand-drawn sine mark.
+- **Wordmark:** Plain `Sinepad` in single-color `Source Serif 4` next to a small hand-drawn spiral-notepad sine mark.
 
 ## Layout & Shapes
 
@@ -133,20 +133,18 @@ All color variables live in `src/styles/tokens.css`.
 
 ## Learned Taste & User Corrections
 
-- **Brand casing is always `Seegnal` (capital `S`) everywhere (`<title>`, hero wordmark, navbar, footer, docs, and exported filenames)—never lowercase `seegnal` in UI copy.**
-  Why: keeps the product identity unified across every surface without mixing `seegnal` and `Seegnal`.
-  <!-- 2026-12-04: "make it \"Seegnal\" and not \"seegnal\" everywhere please, and push and commit again please" -->
+- **Brand casing rule: display name `"Sinepad"` in user-visible text (`<title>`, hero wordmark, navbar, footer, docs); lowercase `"sinepad"` in filenames, slugs, URLs, and package names.**
+  Why: keeps the product identity unified across user-facing copy while following lowercase conventions for `sinepad-*` exports, repo slugs, and `package.json`.
 
-- **Tagline is `"See your signals!"` (with an exclamation mark).**
+- **Tagline is `"See your signals."` (with a period).**
   Why: matches the user's explicit copy instruction.
-  <!-- 2026-12-04: "change \"See your signals.\" to \"See your signals!\"" -->
 
 - **Neutralized graph-paper / lab notebook identity: light neutral grey-white paper (`#F3F2EE`) with pale blue-grey grid (`#D5DEDC`) is the default, night mode is neutral graphite (`#1A1C1E`), shadows are low-opacity neutral black, and three fixed pens (ink blue, red-orange vermilion, translucent yellow highlighter) govern all visuals.**
   Why: keeps the site crisp and paper-authentic without shifting toward sepia brown or cold navy.
   <!-- 2026-12-07: "The new palette is too brown... Goal: halfway between the previous look (cool navy dark, near-white light) and the current warm brown look. Warm-neutral, not brown, not navy." -->
 
 - **Mobile-native and reduced-motion ergonomics are mandatory: always use `100dvh`, `env(safe-area-inset-*)`, `1rem` (`16px`) inputs, `44px` touch targets on coarse pointers, capability-gated `:hover`, and static fallbacks under `prefers-reduced-motion`.**
-  Why: students mostly use Seegnal on phones and laptops, where input zoom, sticky hover, and trapped `100vh` views break usability.
+  Why: students mostly use Sinepad on phones and laptops, where input zoom, sticky hover, and trapped `100vh` views break usability.
   <!-- 2026-12-03: "mostly on phones and laptops... safe areas, no 100vh bugs, inputs that don't zoom the page, good touch targets" -->
 
 - **`AGENTS.md` overrides visual skill rules whenever a conflict arises around mathematical conventions, expression security, or chart accessibility.**
