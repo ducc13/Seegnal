@@ -601,6 +601,61 @@ function shiftTermInFreq(term: DtftTerm, omegaShift: number): DtftTerm {
   };
 }
 
+function wrapTopLevelPlusMinus(expr: string): string {
+  let depth = 0;
+  for (let i = 0; i < expr.length; i++) {
+    const ch = expr[i];
+    if (ch === '{' || ch === '(') depth++;
+    else if (ch === '}' || ch === ')') depth = Math.max(0, depth - 1);
+    else if (depth === 0 && i > 0 && (ch === '+' || ch === '-')) {
+      return `\\left(${expr}\\right)`;
+    }
+  }
+  return expr;
+}
+
+function prependScaleLatex(scale: ComplexVal, expr: string): string {
+  if (!expr) return expr;
+  const isReal = Math.abs(scale.im) < 1e-6;
+  if (isReal) {
+    if (Math.abs(scale.re - 1) < 1e-6) return expr;
+    if (Math.abs(scale.re + 1) < 1e-6) {
+      return expr === '1' ? '-1' : `-${wrapTopLevelPlusMinus(expr)}`;
+    }
+    const s = fmtNum(scale.re);
+    return expr === '1' ? s : `${s}\\,${wrapTopLevelPlusMinus(expr)}`;
+  }
+  const isPureImag = Math.abs(scale.re) < 1e-6;
+  let cStr: string;
+  if (isPureImag) {
+    if (Math.abs(scale.im - 1) < 1e-6) cStr = 'j';
+    else if (Math.abs(scale.im + 1) < 1e-6) cStr = '-j';
+    else cStr = `${fmtNum(scale.im)}j`;
+  } else {
+    const sign = scale.im >= 0 ? '+' : '-';
+    cStr = `(${fmtNum(scale.re)} ${sign} ${fmtNum(Math.abs(scale.im))}j)`;
+  }
+  return expr === '1' ? cStr : `${cStr}\\,${wrapTopLevelPlusMinus(expr)}`;
+}
+
+function formatDelayRad(nStart: number): string {
+  if (nStart === 0) return '1';
+  if (nStart === 1) return String.raw`e^{-j\hat{\omega}}`;
+  if (nStart === -1) return String.raw`e^{j\hat{\omega}}`;
+  return nStart > 0
+    ? String.raw`e^{-j ${fmtNum(nStart)}\hat{\omega}}`
+    : String.raw`e^{j ${fmtNum(-nStart)}\hat{\omega}}`;
+}
+
+function formatDelayCycles(nStart: number): string {
+  if (nStart === 0) return '1';
+  if (nStart === 1) return String.raw`e^{-j 2\pi f}`;
+  if (nStart === -1) return String.raw`e^{j 2\pi f}`;
+  return nStart > 0
+    ? String.raw`e^{-j 2\pi ${fmtNum(nStart)} f}`
+    : String.raw`e^{j 2\pi ${fmtNum(-nStart)} f}`;
+}
+
 function scaleTerm(term: DtftTerm, scale: ComplexVal): DtftTerm {
   return {
     evaluateAtRad: (w) => cMul(scale, term.evaluateAtRad(w)),
@@ -610,8 +665,8 @@ function scaleTerm(term: DtftTerm, scale: ComplexVal): DtftTerm {
     }),
     discontinuityBaseRad: term.discontinuityBaseRad,
     divergesOnUnitCircle: term.divergesOnUnitCircle,
-    latexRad: term.latexRad,
-    latexCycles: term.latexCycles,
+    latexRad: prependScaleLatex(scale, term.latexRad),
+    latexCycles: prependScaleLatex(scale, term.latexCycles),
   };
 }
 
@@ -651,8 +706,14 @@ function combineTerms(terms: DtftTerm[]): DtftTerm {
     periodicDiracGenerators: nonZeroDiracs,
     discontinuityBaseRad: discs,
     divergesOnUnitCircle: diverges,
-    latexRad: terms.map((t) => t.latexRad).join(' + '),
-    latexCycles: terms.map((t) => t.latexCycles).join(' + '),
+    latexRad: terms
+      .map((t) => t.latexRad)
+      .join(' + ')
+      .replace(/ \+ -/g, ' - '),
+    latexCycles: terms
+      .map((t) => t.latexCycles)
+      .join(' + ')
+      .replace(/ \+ -/g, ' - '),
   };
 }
 
@@ -751,15 +812,13 @@ function matchProductTerm(node: MathNode, params: Record<string, number>): DtftT
         const root = -aff.b / aff.a;
         if (Math.abs(root - Math.round(root)) < 1e-7) {
           const n0 = Math.round(root);
-          const absPrefix = Math.hypot(scale.re, scale.im);
-          const coeffTex = Math.abs(absPrefix - 1) < 1e-6 ? '' : `${fmtNum(absPrefix)}\\,`;
           return scaleTerm(
             {
               evaluateAtRad: (w) => cExpJ(-w * n0),
               periodicDiracGenerators: [],
               discontinuityBaseRad: [],
-              latexRad: `${coeffTex}${n0 === 0 ? '1' : `e^{-j ${n0 === 1 ? '' : fmtNum(n0)}\\hat{\\omega}}`}`,
-              latexCycles: `${coeffTex}${n0 === 0 ? '1' : `e^{-j 2\\pi ${fmtNum(n0)} f}`}`,
+              latexRad: formatDelayRad(n0),
+              latexCycles: formatDelayCycles(n0),
             },
             scale
           );
@@ -780,7 +839,9 @@ function matchProductTerm(node: MathNode, params: Record<string, number>): DtftT
         const dir = aff.a > 0 ? 1 : -1;
         const shift = -aff.b / aff.a;
         const nStart = dir > 0 ? Math.ceil(shift - 1e-9) : Math.floor(shift + 1e-9);
-        const phaseScale = cScale(scale, Math.PI);
+        const phaseScale = { re: Math.PI, im: 0 };
+        const numRad = formatDelayRad(nStart);
+        const numCycles = formatDelayCycles(nStart);
         return scaleTerm(
           {
             evaluateAtRad: (w) => {
@@ -795,12 +856,12 @@ function matchProductTerm(node: MathNode, params: Record<string, number>): DtftT
             discontinuityBaseRad: [0],
             latexRad:
               dir > 0
-                ? String.raw`\frac{1}{1 - e^{-j\hat{\omega}}} + \pi\sum_{k}\delta(\hat{\omega} - 2\pi k)`
-                : String.raw`\frac{1}{1 - e^{j\hat{\omega}}} + \pi\sum_{k}\delta(\hat{\omega} - 2\pi k)`,
+                ? String.raw`\frac{${numRad}}{1 - e^{-j\hat{\omega}}} + \pi\sum_{k}\delta(\hat{\omega} - 2\pi k)`
+                : String.raw`\frac{${numRad}}{1 - e^{j\hat{\omega}}} + \pi\sum_{k}\delta(\hat{\omega} - 2\pi k)`,
             latexCycles:
               dir > 0
-                ? String.raw`\frac{1}{1 - e^{-j2\pi f}} + \tfrac{1}{2}\sum_{k}\delta(f - k)`
-                : String.raw`\frac{1}{1 - e^{j2\pi f}} + \tfrac{1}{2}\sum_{k}\delta(f - k)`,
+                ? String.raw`\frac{${numCycles}}{1 - e^{-j2\pi f}} + \tfrac{1}{2}\sum_{k}\delta(f - k)`
+                : String.raw`\frac{${numCycles}}{1 - e^{j2\pi f}} + \tfrac{1}{2}\sum_{k}\delta(f - k)`,
           },
           scale
         );
@@ -809,28 +870,33 @@ function matchProductTerm(node: MathNode, params: Record<string, number>): DtftT
       // 3. Discrete sinc: sinc(B * n + b) -> periodic brick wall
       if (call.name === 'sinc' && aff && Math.abs(aff.a) > 1e-9) {
         const B = Math.abs(aff.a);
-        const shift = aff.b / aff.a;
+        const shift = aff.b / aff.a; // sinc(B*(n - n0)) => shift = -n0
+        const n0 = -shift;
         if (B <= 1 + 1e-9) {
           const cutoff = Math.min(Math.PI, Math.PI * B);
           const height = 1 / B;
+          const totalHeightScale = cScale(scale, height);
+          const delayRad = Math.abs(n0) < 1e-9 ? '' : formatDelayRad(n0);
+          const delayCyc = Math.abs(n0) < 1e-9 ? '' : formatDelayCycles(n0);
           return scaleTerm(
             {
               evaluateAtRad: (w) => {
-                const wm = Math.abs(wrapDiracMod(w));
+                const wMod = wrapDiracMod(w);
+                const wm = Math.abs(wMod);
                 if (Math.abs(wm - cutoff) < 1e-6) {
-                  return cScale(cExpJ(-w * shift), height * 0.5);
+                  return cScale(cExpJ(wMod * shift), 0.5);
                 }
                 if (wm < cutoff) {
-                  return cScale(cExpJ(-w * shift), height);
+                  return cExpJ(wMod * shift);
                 }
                 return C_ZERO;
               },
               periodicDiracGenerators: [],
               discontinuityBaseRad: [-cutoff, cutoff],
-              latexRad: String.raw`\frac{1}{${fmtNum(B)}}\sum_{k}\operatorname{rect}\!\left(\frac{\hat{\omega} - 2\pi k}{${fmtNum(2 * B)}\pi}\right)`,
-              latexCycles: String.raw`\frac{1}{${fmtNum(B)}}\sum_{k}\operatorname{rect}\!\left(\frac{f - k}{${fmtNum(B)}}\right)`,
+              latexRad: String.raw`${delayRad}\sum_{k}\operatorname{rect}\!\left(\frac{\hat{\omega} - 2\pi k}{${fmtNum(2 * B)}\pi}\right)`,
+              latexCycles: String.raw`${delayCyc}\sum_{k}\operatorname{rect}\!\left(\frac{f - k}{${fmtNum(B)}}\right)`,
             },
-            scale
+            totalHeightScale
           );
         }
       }
@@ -897,16 +963,11 @@ function matchProductTerm(node: MathNode, params: Record<string, number>): DtftT
             latexCycles: '',
           },
         ]);
-        const magS = Math.hypot(scale.re, scale.im);
-        const sPref = Math.abs(magS - 1) < 1e-6 ? '' : `${fmtNum(magS)}\\,`;
         return scaleTerm(
           {
             ...combined,
-            latexRad: `${sPref}\\pi\\sum_k\\left[\\delta(\\hat{\\omega} - ${fmtNum(w0)} - 2\\pi k) ${call.name === 'cos' ? '+' : '-'} \\delta(\\hat{\\omega} + ${fmtNum(w0)} - 2\\pi k)\\right]`.replace(
-              /^/,
-              call.name === 'sin' ? '\\frac{1}{j}' : ''
-            ),
-            latexCycles: String.raw`\tfrac{\pi}{2\pi}\sum_k \dots`,
+            latexRad: `${call.name === 'sin' ? '\\frac{1}{j}' : ''}\\pi\\sum_k\\left[\\delta(\\hat{\\omega} - ${fmtNum(w0)} - 2\\pi k) ${call.name === 'cos' ? '+' : '-'} \\delta(\\hat{\\omega} + ${fmtNum(w0)} - 2\\pi k)\\right]`,
+            latexCycles: String.raw`\tfrac{1}{2}\sum_k\left[\delta(f - ${fmtNum(w0 / (2 * Math.PI))} - k) ${call.name === 'cos' ? '+' : '-'} \delta(f + ${fmtNum(w0 / (2 * Math.PI))} - k)\right]`,
           },
           scale
         );
@@ -978,6 +1039,7 @@ function matchProductTerm(node: MathNode, params: Record<string, number>): DtftT
           const dir = uAff.a > 0 ? 1 : -1;
           const baseEff = Math.pow(pow.base, pow.affA);
           const extraFactor = Math.pow(pow.base, pow.affB);
+          if (!Number.isFinite(baseEff) || !Number.isFinite(extraFactor)) return null;
           const shiftPoint = -uAff.b / uAff.a;
           const nStart = dir > 0 ? Math.ceil(shiftPoint - 1e-9) : Math.floor(shiftPoint + 1e-9);
           // For right-sided: converges iff |baseEff| < 1
@@ -996,6 +1058,9 @@ function matchProductTerm(node: MathNode, params: Record<string, number>): DtftT
           const aStart = Math.pow(baseEff, nStart) * extraFactor;
           const totalScale = cScale(scale, aStart);
           const bStr = fmtNum(baseEff);
+          const invStr = fmtNum(1 / baseEff);
+          const numRad = formatDelayRad(nStart);
+          const numCyc = formatDelayCycles(nStart);
           return scaleTerm(
             {
               evaluateAtRad: (w) => {
@@ -1013,12 +1078,12 @@ function matchProductTerm(node: MathNode, params: Record<string, number>): DtftT
               discontinuityBaseRad: [],
               latexRad:
                 dir > 0
-                  ? `${nStart === 0 ? '' : `(${fmtNum(aStart)})e^{-j${fmtNum(nStart)}\\hat{\\omega}}`}\\frac{1}{1 - (${bStr})e^{-j\\hat{\\omega}}}`
-                  : String.raw`\frac{1}{1 - (${fmtNum(1 / baseEff)})e^{j\hat{\omega}}}`,
+                  ? String.raw`\frac{${numRad}}{1 - (${bStr})e^{-j\hat{\omega}}}`
+                  : String.raw`\frac{${numRad}}{1 - (${invStr})e^{j\hat{\omega}}}`,
               latexCycles:
                 dir > 0
-                  ? `${nStart === 0 ? '' : `(${fmtNum(aStart)})e^{-j2\\pi ${fmtNum(nStart)}f}`}\\frac{1}{1 - (${bStr})e^{-j2\\pi f}}`
-                  : String.raw`\frac{1}{1 - (${fmtNum(1 / baseEff)})e^{j2\pi f}}`,
+                  ? String.raw`\frac{${numCyc}}{1 - (${bStr})e^{-j2\pi f}}`
+                  : String.raw`\frac{${numCyc}}{1 - (${invStr})e^{j2\pi f}}`,
             },
             totalScale
           );
@@ -1224,7 +1289,13 @@ export function evaluateDtft(config: DtftConfig): DtftResult {
   const wStart = Math.min(config.omegaMin, config.omegaMax);
   const wEnd = Math.max(config.omegaMin, config.omegaMax);
 
-  if (wEnd <= wStart) {
+  if (
+    !Number.isFinite(nStart) ||
+    !Number.isFinite(nEnd) ||
+    !Number.isFinite(wStart) ||
+    !Number.isFinite(wEnd) ||
+    wEnd <= wStart
+  ) {
     return {
       config,
       nValues: [],

@@ -3,6 +3,7 @@ import {
   DTFT_PRESETS,
   createDefaultDtftConfig,
   evaluateDtft,
+  matchAnalyticDtft,
   type DtftConfig,
 } from '../core/signal/dtft';
 import { decodeDtftFromQuery, encodeDtftToQuery } from '../core/signal/urlCodec';
@@ -165,5 +166,100 @@ describe('DTFT Engine & Analytic Identities', () => {
     expect(decoded?.displayMode).toBe('re-im');
     expect(decoded?.showAnalytic).toBe(false);
     expect(decoded?.showDftOverlay).toBe(true);
+  });
+
+  it('obeys conjugate symmetry for real signals, 2π periodicity, and shifted sinc phase sign', () => {
+    // Real signal Hermitian symmetry: X(-w) = conj(X(w))
+    const realSig = evaluateDtft({
+      id: 'hermitian-test',
+      name: 'Hermitian Test',
+      expression: '0.7^n * u(n) + 0.5*delta(n - 2)',
+      nMin: 0,
+      nMax: 30,
+      freqUnit: 'rad',
+      omegaMin: -Math.PI,
+      omegaMax: Math.PI,
+      params: [],
+    });
+    expect(realSig.error).toBeUndefined();
+    const len = realSig.omegaValues.length;
+    for (let i = 0; i < Math.floor(len / 2); i++) {
+      const j = len - 1 - i;
+      expect(realSig.omegaValues[i]).toBeCloseTo(-realSig.omegaValues[j], 6);
+      expect(realSig.analytic!.re[i]).toBeCloseTo(realSig.analytic!.re[j], 6);
+      expect(realSig.analytic!.im[i]).toBeCloseTo(-realSig.analytic!.im[j], 6);
+      expect(realSig.numRe[i]).toBeCloseTo(realSig.numRe[j], 6);
+      expect(realSig.numIm[i]).toBeCloseTo(-realSig.numIm[j], 6);
+    }
+
+    // Shifted discrete sinc: x[n] = sinc(0.4*(n - 2)) -> X(w) = 2.5 * exp(-j*2*w) in passband
+    const shiftedSinc = matchAnalyticDtft('sinc(0.4 * (n - 2))', {});
+    expect(shiftedSinc).not.toBeNull();
+    const vPos = shiftedSinc!.evaluateAtRad(0.4);
+    expect(vPos.re).toBeCloseTo(2.5 * Math.cos(-0.8), 6);
+    expect(vPos.im).toBeCloseTo(2.5 * Math.sin(-0.8), 6); // negative at w=0.4!
+    // Exact 2*pi periodicity even with fractional shift
+    const fracSinc = matchAnalyticDtft('sinc(0.4 * (n - 0.5))', {});
+    expect(fracSinc).not.toBeNull();
+    const f1 = fracSinc!.evaluateAtRad(0.3);
+    const f2 = fracSinc!.evaluateAtRad(0.3 + 2 * Math.PI);
+    expect(f1.re).toBeCloseTo(f2.re, 6);
+    expect(f1.im).toBeCloseTo(f2.im, 6);
+  });
+
+  it('produces accurate analytic LaTeX with scalars, shifts, and anti-causal factors', () => {
+    const sincScaled = matchAnalyticDtft('0.4 * sinc(0.4 * n)', {});
+    expect(sincScaled).not.toBeNull();
+    expect(sincScaled!.latexRad).not.toContain('\\frac{1}{0.4}');
+
+    const expScaled = matchAnalyticDtft('3 * 0.7^n * u(n)', {});
+    expect(expScaled).not.toBeNull();
+    expect(expScaled!.latexRad).toContain('3');
+
+    const negDelta = matchAnalyticDtft('-2 * delta(n - 3)', {});
+    expect(negDelta).not.toBeNull();
+    expect(negDelta!.latexRad.trim().startsWith('-2')).toBe(true);
+
+    const antiCausal = matchAnalyticDtft('2^n * u(-n - 1)', {});
+    expect(antiCausal).not.toBeNull();
+    // Sum for n <= -1: 2^(-1)*e^{jw} / (1 - 0.5*e^{jw}) = 0.5 * e^{jw} / (1 - 0.5*e^{jw})
+    expect(antiCausal!.evaluateAtRad(0).re).toBeCloseTo(1, 6); // 0.5 / (1 - 0.5) = 1
+    expect(antiCausal!.latexRad).toContain('0.5');
+    expect(antiCausal!.latexRad).toContain('e^{j');
+  });
+
+  it('handles edge cases: empty expression, 1/n, sinc(0), single sample nMin=nMax=0, and NaN bounds', () => {
+    const empty = evaluateDtft({ ...createDefaultDtftConfig(), expression: '' });
+    expect(empty.error).toBeDefined();
+
+    const divZero = evaluateDtft({
+      ...createDefaultDtftConfig(),
+      expression: '1/n',
+      nMin: -2,
+      nMax: 2,
+      params: [],
+    });
+    expect(divZero.numMag.every((v) => Number.isFinite(v))).toBe(true);
+
+    const singleSample = evaluateDtft({
+      ...createDefaultDtftConfig(),
+      expression: '5 * sinc(n)',
+      nMin: 0,
+      nMax: 0,
+      params: [],
+    });
+    expect(singleSample.nValues).toEqual([0]);
+    expect(singleSample.xRe).toEqual([5]);
+    expect(singleSample.numRe.every((v) => Math.abs(v - 5) < 1e-6)).toBe(true);
+
+    const nanBounds = evaluateDtft({
+      ...createDefaultDtftConfig(),
+      nMin: Number.NaN,
+      nMax: Number.NaN,
+      omegaMin: Number.NaN,
+      omegaMax: Number.NaN,
+    });
+    expect(nanBounds.error).toBeUndefined();
+    expect(nanBounds.nValues).toEqual([]);
   });
 });
