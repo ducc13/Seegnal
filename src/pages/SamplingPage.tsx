@@ -28,7 +28,7 @@ import { decodeSamplingFromQuery, encodeSamplingToQuery } from '../core/signal/u
 const CT_QUICK_CHIPS = [
   { label: 'cos(2π·f0·t)', expr: 'cos(2*pi*f0*t)' },
   { label: 'sin(2π·f0·t)', expr: 'sin(2*pi*f0*t)' },
-  { label: '2·f0·sinc(2·f0·t)', expr: 'sinc(2*t)' },
+  { label: 'sinc(2t)', expr: 'sinc(2*t)' },
   { label: 'Two-tone', expr: 'cos(2*pi*1*t) + 0.7*cos(2*pi*4*t)' },
   { label: 'Gaussian', expr: 'exp(-3*t^2)' },
   { label: 'rect(t)', expr: 'rect(t)' },
@@ -264,7 +264,7 @@ export function SamplingPage() {
 
   const fallbackMeta: SignalMetadata = {
     title: 'Nyquist–Shannon Sampling & Aliasing',
-    latex: String.raw`X_s(f) = f_s \sum_{k=-\infty}^{\infty} X(f - k f_s), \qquad \hat{x}(t) = \sum_{n} x(nT_s)\,\mathrm{sinc}\!\left(\frac{t - nT_s}{T_s}\right)`,
+    latex: String.raw`T_s X_s(f) = \sum_{k=-\infty}^{\infty} X(f - k f_s), \qquad \hat{x}(t) = \sum_{n} x(nT_s)\,\mathrm{sinc}\!\left(\frac{t - nT_s}{T_s}\right)`,
   whatsHappening: `Sampling x(t) = ${config.expression} every T_s = ${tsDisplay} (fs = ${config.sampleRate} Hz, Nyquist limit ±${result.nyquistLimitHz} Hz).`,
     why: 'Uniform impulse sampling replicates X(f) every fs Hz. When fs exceeds twice the highest signal frequency (2·f_max), spectral copies stay disjoint and an ideal [-fs/2, fs/2] lowpass filter reconstructs x(t) identically.',
     whatToNotice:

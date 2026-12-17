@@ -1086,7 +1086,7 @@ export function SamplingPlots({
                 <svg width="22" height="8" viewBox="0 0 22 8" aria-hidden="true">
                   <line x1="0" y1="4" x2="22" y2="4" stroke="var(--pen-output)" strokeWidth="2.3" />
                 </svg>
-                <span>Sampled replicas |X_s(f)|</span>
+                <span>Sampled replicas T_s·|X_s(f)|</span>
               </span>
             )}
             <span className="legend-swatch-item">
@@ -1120,7 +1120,7 @@ export function SamplingPlots({
               }}
               onClick={() => onShowReplicasChange(!showReplicas)}
             >
-              Replicas X_s(f)
+              Replicas T_s·X_s(f)
             </button>
             <button
               type="button"
@@ -1186,7 +1186,8 @@ export function SamplingPlots({
 
         <figcaption className="figure-caption">
           <strong>Fig. 2:</strong> Impulse sampling replicates <code className="mono">X(f)</code> every{' '}
-          <code className="mono">f_s = {config.sampleRate} Hz</code>. Ideal lowpass filtering keeps only{' '}
+          <code className="mono">f_s = {config.sampleRate} Hz</code> (plotted normalized as{' '}
+          <code className="mono">T_s·X_s(f) = Σ_k X(f − k·f_s)</code>). Ideal lowpass filtering keeps only{' '}
           <code className="mono">[−f_s/2, +f_s/2]</code>.
           {!result.isAnalyticSpectrum &&
             ' Shown baseband envelope is a finite-window numerical FFT approximation.'}

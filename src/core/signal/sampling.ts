@@ -214,7 +214,8 @@ export function evaluateSampling(config: SamplingConfig): SamplingResult {
   }
 
   const { compiled, error } = compileSignalExpression(config.expression, 'ct', paramMap);
-  const fs = Math.max(0.25, config.sampleRate);
+  const rawFs = Number.isFinite(config.sampleRate) ? config.sampleRate : 4.5;
+  const fs = Math.max(0.25, rawFs);
   const Ts = 1 / fs;
   const nyquistLimitHz = fs / 2;
 
@@ -250,9 +251,10 @@ export function evaluateSampling(config: SamplingConfig): SamplingResult {
   const warnings = [...compiled.warnings];
   const tStart = Math.min(config.tMin, config.tMax);
   const tEnd = Math.max(config.tMin, config.tMax);
-  const fViewMax = Math.max(1, Math.abs(config.fViewMax));
+  const rawFView = Number.isFinite(config.fViewMax) ? config.fViewMax : 12;
+  const fViewMax = Math.max(1, Math.abs(rawFView));
 
-  if (tEnd <= tStart) {
+  if (!Number.isFinite(tStart) || !Number.isFinite(tEnd) || tEnd <= tStart) {
     return {
       config,
       tValues: [],

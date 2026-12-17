@@ -212,4 +212,70 @@ describe('Sampling & Aliasing Engine', () => {
     expect(wideRes.sampleTimes[wideRes.sampleTimes.length - 1]).toBeGreaterThan(1.45);
     expect(wideRes.warnings.some((w) => /plot Nyquist|Narrow/i.test(w))).toBe(true);
   });
+
+  it('folds multi-fold aliased tones (7 Hz @ fs=4 -> 1 Hz), handles Nyquist cos(2pi*2*t) @ fs=4, and NaN/edge inputs', () => {
+    // 7 Hz sampled at fs = 4 Hz: k = -2 replica -> |7 - 8| = 1 Hz alias
+    const folded = evaluateSampling({
+      ...createDefaultSamplingConfig(),
+      expression: 'cos(2*pi*7*t)',
+      sampleRate: 4,
+      tMin: -1,
+      tMax: 1,
+      fViewMax: 10,
+      params: [],
+    });
+    expect(folded.aliasingStatus).toBe('aliased');
+    expect(folded.estimatedBandwidthHz).toBeCloseTo(7, 2);
+
+    // Nyquist boundary: cos(2*pi*2*t) sampled at fs = 4 Hz (sample period Ts = 0.25 -> values 1, 0, -1, 0...)
+    const nyquistCos = evaluateSampling({
+      ...createDefaultSamplingConfig(),
+      expression: 'cos(2*pi*2*t)',
+      sampleRate: 4,
+      tMin: -1,
+      tMax: 1,
+      fViewMax: 8,
+      params: [],
+    });
+    expect(nyquistCos.aliasingStatus).toBe('nyquist-edge');
+    expect(nyquistCos.nyquistLimitHz).toBeCloseTo(2, 6);
+
+    // Edge cases: empty, 1/t, sinc(0), NaN sampleRate/tMin/tMax/fViewMax
+    const empty = evaluateSampling({ ...createDefaultSamplingConfig(), expression: '', params: [] });
+    expect(empty.error).toBeDefined();
+
+    const divZero = evaluateSampling({
+      ...createDefaultSamplingConfig(),
+      expression: '1/t',
+      sampleRate: 4,
+      tMin: -1,
+      tMax: 1,
+      fViewMax: 6,
+      params: [],
+    });
+    expect(divZero.xRe.every((v) => Number.isFinite(v))).toBe(true);
+    expect(divZero.xHatRe.every((v) => Number.isFinite(v))).toBe(true);
+
+    const sincZero = evaluateSampling({
+      ...createDefaultSamplingConfig(),
+      expression: 'sinc(t)',
+      sampleRate: 4,
+      tMin: -2,
+      tMax: 2,
+      fViewMax: 6,
+      params: [],
+    });
+    const zeroSampleIdx = sincZero.sampleTimes.findIndex((t) => Math.abs(t) < 1e-6);
+    expect(sincZero.sampleValues[zeroSampleIdx]).toBeCloseTo(1, 6);
+
+    const nanCfg = evaluateSampling({
+      ...createDefaultSamplingConfig(),
+      sampleRate: Number.NaN,
+      fViewMax: Number.NaN,
+    });
+    expect(nanCfg.error).toBeUndefined();
+    expect(nanCfg.nyquistLimitHz).toBeGreaterThan(0);
+    expect(nanCfg.xHatRe.length).toBeGreaterThan(0);
+    expect(nanCfg.xHatRe.every((v) => Number.isFinite(v))).toBe(true);
+  });
 });
