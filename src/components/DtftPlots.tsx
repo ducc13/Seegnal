@@ -824,7 +824,7 @@ export function DtftPlots({
       format: 'png',
       width: 1200,
       height: 600,
-      filename: `Seegnal-dtft-${config.id || 'spectrum'}`,
+      filename: `sinepad-dtft-${config.id || 'spectrum'}`,
     });
   };
 

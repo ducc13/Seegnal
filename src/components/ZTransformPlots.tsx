@@ -480,7 +480,7 @@ export function ZTransformPlots({
       format: 'png',
       width: 1200,
       height: 550,
-      filename: `Seegnal-ztransform-${config.id || 'freq'}`,
+      filename: `sinepad-ztransform-${config.id || 'freq'}`,
     });
   };
 

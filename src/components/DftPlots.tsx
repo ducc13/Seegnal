@@ -705,7 +705,7 @@ export function DftPlots({
       format: 'png',
       width: 1200,
       height: 600,
-      filename: `Seegnal-dft-${config.id || 'spectrum'}`,
+      filename: `sinepad-dft-${config.id || 'spectrum'}`,
     });
   };
 

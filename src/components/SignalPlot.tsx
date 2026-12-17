@@ -556,7 +556,7 @@ export function SignalPlot({ evaluated, complexMode, onComplexModeChange }: Sign
       format: 'png',
       width: 1200,
       height: 600,
-      filename: `Seegnal-${evaluated.definition.id || 'signal'}`,
+      filename: `sinepad-${evaluated.definition.id || 'signal'}`,
     });
   };
 

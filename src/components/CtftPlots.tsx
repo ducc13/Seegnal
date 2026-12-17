@@ -774,7 +774,7 @@ export function CtftPlots({
       format: 'png',
       width: 1200,
       height: 600,
-      filename: `Seegnal-ctft-${config.id || 'spectrum'}`,
+      filename: `sinepad-ctft-${config.id || 'spectrum'}`,
     });
   };
 

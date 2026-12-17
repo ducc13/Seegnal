@@ -484,7 +484,7 @@ export function SignalsLabPlots({
       format: 'png',
       width: 1200,
       height: 580,
-      filename: `Seegnal-signals-${activeTab}`,
+      filename: `sinepad-signals-${activeTab}`,
     });
   };
 

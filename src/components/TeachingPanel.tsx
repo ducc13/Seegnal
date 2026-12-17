@@ -110,7 +110,7 @@ export function TeachingPanel({ metadata }: TeachingPanelProps) {
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
             <BookOpen size={17} style={{ color: 'var(--pen-input)', flexShrink: 0 }} aria-hidden="true" />
-            Mathematical Conventions Used in Seegnal
+            Mathematical Conventions Used in Sinepad
           </span>
           {showConventions ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
         </button>

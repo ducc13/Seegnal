@@ -112,7 +112,7 @@ export const CTFT_PRESETS: CtftConfig[] = [
       whatToNotice:
         'Scrub W from 1 down to 0.35: the time pulse shrinks while the spectral main lobe widens and drops in peak area.',
       misconception:
-        'In Seegnal, sinc(x) = sin(πx)/(πx), so rect(t) maps cleanly to sinc(f) without extra π factors in Hz.',
+        'In Sinepad, sinc(x) = sin(πx)/(πx), so rect(t) maps cleanly to sinc(f) without extra π factors in Hz.',
     },
   },
   {

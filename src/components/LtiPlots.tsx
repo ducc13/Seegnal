@@ -293,7 +293,7 @@ export function LtiPlots({ result, activeTab, onActiveTabChange }: LtiPlotsProps
       format: 'png',
       width: 1200,
       height: 580,
-      filename: `Seegnal-lti-${activeTab}`,
+      filename: `sinepad-lti-${activeTab}`,
     });
   };
 

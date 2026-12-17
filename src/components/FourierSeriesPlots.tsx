@@ -528,7 +528,7 @@ export function FourierSeriesPlots({
       format: 'png',
       width: 1200,
       height: 580,
-      filename: `Seegnal-fourier-${which}-${config.id || 'signal'}`,
+      filename: `sinepad-fourier-${which}-${config.id || 'signal'}`,
     });
   };
 

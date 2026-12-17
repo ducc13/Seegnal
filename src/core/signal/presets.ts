@@ -23,7 +23,7 @@ export const SIGNAL_PRESETS: SignalDefinition[] = [
         'A unit step u(t) turns the signal on at t = 0, while the decaying exponential envelope exp(-a·t) shrinks the oscillation amplitude over time.',
       why: 'Multiplying by u(t) enforces causality (zero for t < 0). Increasing a narrows the time envelope—later you will see this widens its frequency spectrum!',
       whatToNotice:
-        'Notice the sharp jump at t = 0: Seegnal breaks the line across the discontinuity instead of drawing a fake diagonal ramp.',
+        'Notice the sharp jump at t = 0: Sinepad breaks the line across the discontinuity instead of drawing a fake diagonal ramp.',
       misconception:
         'A damped sinusoid is NOT periodic—even though it oscillates, its energy is finite and its spectrum is continuous, not discrete harmonics.',
     },
@@ -51,7 +51,7 @@ export const SIGNAL_PRESETS: SignalDefinition[] = [
       whatToNotice:
         'At t = 0, sin(0)/0 is an indeterminate form, but the limit is 1, so x(0) = A.',
       misconception:
-        'Watch the convention: engineering textbooks sometimes define sinc(t) = sin(t)/t (unnormalized) vs sin(πt)/(πt) (normalized). Seegnal uses the normalized form.',
+        'Watch the convention: engineering textbooks sometimes define sinc(t) = sin(t)/t (unnormalized) vs sin(πt)/(πt) (normalized). Sinepad uses the normalized form.',
     },
   },
   {

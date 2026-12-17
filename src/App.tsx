@@ -5,7 +5,7 @@ import { SignalProvider } from './context/SignalContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { HomePage } from './pages/HomePage';
 
-const CHUNK_RELOAD_KEY = 'seegnal-chunk-reload-at';
+const CHUNK_RELOAD_KEY = 'sinepad-chunk-reload-at';
 
 function isChunkLoadError(err: unknown): boolean {
   if (!(err instanceof Error)) return false;
@@ -90,7 +90,7 @@ class RouteErrorBoundary extends Component<
         >
           <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Couldn&apos;t load this module</h2>
           <p style={{ margin: 0, color: 'var(--ink-secondary)', fontSize: '0.95rem', lineHeight: 1.55 }}>
-            If Seegnal was recently updated while this tab was open, reloading the page fetches the latest module files.
+            If Sinepad was recently updated while this tab was open, reloading the page fetches the latest module files.
           </p>
           <code
             className="mono"

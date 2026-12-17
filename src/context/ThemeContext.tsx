@@ -9,6 +9,24 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
+/** One-time storage migration from legacy `'seegnal-theme'` to `'sinepad-theme'`. */
+export function resolveStoredTheme(
+  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+): Theme | null {
+  const savedNew = storage.getItem('sinepad-theme');
+  if (savedNew === 'light' || savedNew === 'dark') return savedNew;
+
+  const savedLegacy = storage.getItem('seegnal-theme');
+  if (savedLegacy !== null) {
+    storage.removeItem('seegnal-theme');
+    if (savedLegacy === 'light' || savedLegacy === 'dark') {
+      storage.setItem('sinepad-theme', savedLegacy);
+      return savedLegacy;
+    }
+  }
+  return null;
+}
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>(() => {
     try {
@@ -18,8 +36,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       const queryTheme = searchParams.get('theme') || hashParams?.get('theme');
       if (queryTheme === 'light' || queryTheme === 'dark') return queryTheme;
 
-      const saved = localStorage.getItem('seegnal-theme');
-      if (saved === 'light' || saved === 'dark') return saved;
+      const migrated = resolveStoredTheme(localStorage);
+      if (migrated) return migrated;
     } catch {
       // ignore storage errors
     }
@@ -34,7 +52,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       metaTheme.setAttribute('content', theme === 'light' ? '#f3f2ee' : '#1a1c1e');
     }
     try {
-      localStorage.setItem('seegnal-theme', theme);
+      localStorage.setItem('sinepad-theme', theme);
     } catch {
       // ignore
     }

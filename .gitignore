@@ -21,7 +21,8 @@ dist-ssr/
 .DS_Store
 Thumbs.db
 
-# Test & logs
+# Test, caches & logs
 coverage/
 *.log
 npm-debug.log*
+.impeccable/

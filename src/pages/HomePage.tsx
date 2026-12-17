@@ -12,9 +12,9 @@ export function HomePage() {
         <div className="wrap hero-grid">
           <div className="hero-col">
             <h1 id="hero-heading" className="hero-wordmark">
-              Seegnal
+              Sinepad
             </h1>
-            <p className="hero-tagline">See your signals!</p>
+            <p className="hero-tagline">See your signals.</p>
             <p className="hero-copy">
               An open-source Signals &amp; Systems lab notebook built for students who want to understand the math
               instead of memorizing it. Type any function, scrub parameters live, and see what happens—and why.
@@ -40,7 +40,7 @@ export function HomePage() {
       <section className="home-section" aria-labelledby="how-heading">
         <div className="wrap">
           <h2 id="how-heading" className="section-heading">
-            How Seegnal works
+            How Sinepad works
           </h2>
           <p className="section-lead">
             No accounts, no backend, and no locked-down worksheets. Every signal you type runs in a safe client-side
@@ -146,15 +146,15 @@ export function HomePage() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.85rem' }}>
               <Compass size={22} style={{ color: 'var(--pen-input)', flexShrink: 0 }} aria-hidden="true" />
               <h2 id="why-heading" className="section-heading" style={{ marginBottom: 0 }}>
-                Why Seegnal exists
+                Why Sinepad exists
               </h2>
             </div>
             <p style={{ fontSize: '1.08rem', lineHeight: 1.75, color: 'var(--ink-secondary)', margin: '0 0 1rem' }}>
-              Seegnal started because Signals &amp; Systems often feels like pushing symbols through integrals until an
+              Sinepad started because Signals &amp; Systems often feels like pushing symbols through integrals until an
               exam ends—even though the underlying ideas are visual and geometric.
             </p>
             <p style={{ fontSize: '1.08rem', lineHeight: 1.75, color: 'var(--ink-secondary)', margin: '0 0 1.5rem' }}>
-              Made by a student who struggled with the subject, Seegnal is designed like a calm lab notebook: honest
+              Built by a student who struggled with the subject, Sinepad is designed like a calm graph-paper pad: honest
               about mathematical conventions (such as normalized <code className="mono">sinc</code>, continuous{' '}
               <code className="mono">u(0) = 0.5</code>, and why an FFT is not the CTFT), respectful of discontinuities and
               Dirac impulses, and free for anyone to run or fork.

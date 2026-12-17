@@ -720,7 +720,7 @@ export function SamplingPlots({
       format: 'png',
       width: 1200,
       height: 600,
-      filename: `Seegnal-sampling-${target}-${config.id || 'signal'}`,
+      filename: `sinepad-sampling-${target}-${config.id || 'signal'}`,
     });
   };
 

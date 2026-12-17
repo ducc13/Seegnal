@@ -1,8 +1,8 @@
 {
-  "name": "seegnal",
+  "name": "sinepad",
   "private": true,
   "version": "0.1.0",
-  "description": "See your signals! An interactive, 100% client-side Signals & Systems learning lab.",
+  "description": "See your signals. An interactive, 100% client-side Signals & Systems learning lab.",
   "type": "module",
   "scripts": {
     "dev": "vite",

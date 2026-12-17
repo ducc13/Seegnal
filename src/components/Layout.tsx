@@ -4,8 +4,8 @@ import { ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Layers, Moon, Sun
 import { useTheme } from '../context/ThemeContext';
 import { useHorizontalScroll } from '../hooks/useHorizontalScroll';
 
-export const GITHUB_REPO_URL = 'https://github.com/ducc13/Seegnal';
-export const LICENSE_URL = 'https://github.com/ducc13/Seegnal/blob/main/LICENSE';
+export const GITHUB_REPO_URL = 'https://github.com/ducc13/sinepad';
+export const LICENSE_URL = 'https://github.com/ducc13/sinepad/blob/main/LICENSE';
 
 export interface SyllabusModule {
   path: string;
@@ -156,9 +156,9 @@ export function Layout({ children }: { children: ReactNode }) {
 
       <header className="topbar">
         <div className={`topbar-inner${isLabRoute ? ' lab-wide' : ''}`}>
-          <NavLink to="/" className="brand" aria-label="Seegnal home">
+          <NavLink to="/" className="brand" aria-label="Sinepad home">
             <HandDrawnSineMark />
-            <span className="brand-name">Seegnal</span>
+            <span className="brand-name">Sinepad</span>
           </NavLink>
 
           <nav className="top-nav-links" aria-label="Primary navigation">
@@ -316,7 +316,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <footer className="site-footer">
         <div className={`site-footer-inner${isLabRoute ? ' lab-wide' : ''}`}>
           <span>
-            <strong>Seegnal</strong>: See your signals! · 100% client-side, no accounts, no <code className="mono">eval()</code>
+            <strong>Sinepad</strong>: See your signals. · 100% client-side, no accounts, no <code className="mono">eval()</code>
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', flexWrap: 'wrap' }}>
             <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer" className="text-link">

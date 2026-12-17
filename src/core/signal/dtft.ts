@@ -152,7 +152,7 @@ export const DTFT_PRESETS: DtftConfig[] = [
       whatToNotice:
         'Widen n min / n max from [−18, 18] to [−60, 60]: the Gibbs ripples tighten toward the vertical walls without shrinking their peak overshoot at the step.',
       misconception:
-        'In Seegnal, sinc(x) = sin(πx)/(πx), so B·sinc(B·n) has cutoff ω_c = πB rad/sample (normalized bandwidth B ∈ (0, 1]).',
+        'In Sinepad, sinc(x) = sin(πx)/(πx), so B·sinc(B·n) has cutoff ω_c = πB rad/sample (normalized bandwidth B ∈ (0, 1]).',
     },
   },
   {
