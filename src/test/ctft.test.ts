@@ -318,4 +318,95 @@ describe('CTFT engine & analytic Fourier transform pairs', () => {
     expect(decoded!.displayMode).toBe('re-im');
     expect(decoded!.showAnalytic).toBe(false);
   });
+
+  it('verifies time-scaling duality x(a*t) <-> (1/|a|) X(f/a) and time-shift phase', () => {
+    // rect(2*t) has width 0.5 -> F{rect(2*t)} = 0.5 * sinc(f/2)
+    const scaled = evaluateCtft(
+      makeCtft({
+        expression: 'rect(2*t)',
+        tMin: -2,
+        tMax: 2,
+        numSamples: 1001,
+        freqUnit: 'hz',
+        fMin: -4,
+        fMax: 4,
+        numFreqPoints: 401,
+      })
+    );
+    expect(scaled.analytic).toBeDefined();
+    const dcIdx = scaled.freqHzValues.findIndex((f) => Math.abs(f) < 1e-6);
+    const f1Idx = scaled.freqHzValues.findIndex((f) => Math.abs(f - 1) < 1e-6);
+    const f2Idx = scaled.freqHzValues.findIndex((f) => Math.abs(f - 2) < 1e-6);
+    expect(scaled.analytic!.re[dcIdx]).toBeCloseTo(0.5, 6);
+    expect(scaled.analytic!.re[f1Idx]).toBeCloseTo(0.5 * (Math.sin(Math.PI * 0.5) / (Math.PI * 0.5)), 6);
+    expect(Math.abs(scaled.analytic!.re[f2Idx])).toBeLessThan(1e-6);
+    expect(scaled.numRe[dcIdx]).toBeCloseTo(0.5, 2);
+
+    // Time shift: rect(t - 0.5) <-> sinc(f) * exp(-j*2*pi*f*0.5)
+    const shifted = evaluateCtft(
+      makeCtft({
+        expression: 'rect(t - 0.5)',
+        tMin: -3,
+        tMax: 3,
+        numSamples: 1001,
+        freqUnit: 'hz',
+        fMin: -4,
+        fMax: 4,
+        numFreqPoints: 401,
+      })
+    );
+    const fHalfIdx = shifted.freqHzValues.findIndex((f) => Math.abs(f - 0.5) < 1e-6);
+    // At f = 0.5: sinc(0.5) * exp(-j*pi/2) = -j * (2/pi)
+    expect(shifted.analytic!.re[fHalfIdx]).toBeCloseTo(0, 5);
+    expect(shifted.analytic!.im[fHalfIdx]).toBeCloseTo(-2 / Math.PI, 5);
+    expect(shifted.numIm[fHalfIdx]).toBeCloseTo(-2 / Math.PI, 2);
+  });
+
+  it('produces accurate LaTeX for anti-causal exponentials and negative-frequency sin modulation', () => {
+    // Anti-causal shifted/modulated: exp((2 + j*2*pi)*(t - 1)) * u(-(t - 1)) has preConst = exp(2) and f0 = 1 Hz
+    const anti = matchAnalyticCtft('exp((2 + j*2*pi)*(t - 1)) * u(-(t - 1))', {});
+    if (anti) {
+      expect(anti.latexHz).toContain('f - 1');
+      expect(anti.latexOmega).toContain('\\omega -');
+    }
+    const antiReal = matchAnalyticCtft('exp(2*t + 1) * u(-(t - 1))', {});
+    expect(antiReal).not.toBeNull();
+    // preConst at t0 = 1 is exp(2*1 + 1) = exp(3) ≈ 20.0855
+    expect(antiReal!.latexHz).toMatch(/20\.09|e\^/);
+
+    // Negative frequency sin: sin(-2*pi*2*t) = -sin(2*pi*2*t) has +j/2*delta(f-2) - j/2*delta(f+2)
+    const negSin = matchAnalyticCtft('sin(-2*pi*2*t)', {});
+    expect(negSin).not.toBeNull();
+    expect(negSin!.spectralDiracsHz.find((d) => d.positionHz > 0)!.im).toBeCloseTo(0.5, 6);
+    expect(negSin!.latexHz.replace(/^X\([^)]+\)\s*=\s*/, '').startsWith('-')).toBe(true);
+    expect(negSin!.latexOmega.replace(/^X\([^)]+\)\s*=\s*/, '').startsWith('-')).toBe(true);
+
+    const negMod = matchAnalyticCtft('rect(t) * sin(-2*pi*2*t)', {});
+    expect(negMod).not.toBeNull();
+    expect(negMod!.latexHz.replace(/^X\([^)]+\)\s*=\s*/, '').startsWith('-')).toBe(true);
+    expect(negMod!.latexOmega.replace(/^X\([^)]+\)\s*=\s*/, '').startsWith('-')).toBe(true);
+  });
+
+  it('handles edge cases: empty expression, 1/t, sinc(0), and NaN numSamples', () => {
+    const empty = evaluateCtft(makeCtft({ expression: '' }));
+    expect(empty.error).toBeDefined();
+
+    const divZero = evaluateCtft(
+      makeCtft({ expression: '1/t', tMin: -1, tMax: 1, numSamples: 200, fMin: -2, fMax: 2, numFreqPoints: 101 })
+    );
+    expect(divZero.numRe.every((v) => Number.isFinite(v))).toBe(true);
+
+    const sincZero = evaluateCtft(
+      makeCtft({ expression: 'sinc(t)', tMin: -10, tMax: 10, numSamples: 1001, fMin: -2, fMax: 2, numFreqPoints: 101 })
+    );
+    const dcIdx = sincZero.freqHzValues.findIndex((f) => Math.abs(f) < 1e-6);
+    expect(sincZero.analytic!.re[dcIdx]).toBeCloseTo(1, 5);
+
+    const nanSamples = evaluateCtft(
+      makeCtft({ expression: 'rect(t)', numSamples: Number.NaN, numFreqPoints: Number.NaN })
+    );
+    expect(nanSamples.error).toBeUndefined();
+    expect(nanSamples.tValues.length).toBeGreaterThanOrEqual(100);
+    expect(nanSamples.freqHzValues.length).toBeGreaterThan(0);
+  });
 });

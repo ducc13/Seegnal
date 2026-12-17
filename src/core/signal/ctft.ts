@@ -919,12 +919,18 @@ function matchElementaryBase(factors: MathNode[], params: Record<string, number>
           const shiftHz = formatShiftFactorLatex(t0, 'hz');
           const shiftOm = formatShiftFactorLatex(t0, 'omega');
           const aStr = fmtNum(aGrowth);
+          const preStr = Math.hypot(preConst.re - 1, preConst.im) < 1e-6 ? '' : `${fmtComplexLatex(preConst)}\\,`;
+          const fShift =
+            Math.abs(f0) < 1e-6 ? 'f' : f0 > 0 ? `(f - ${fmtNum(f0)})` : `(f + ${fmtNum(-f0)})`;
+          const w0 = 2 * Math.PI * f0;
+          const wShift =
+            Math.abs(w0) < 1e-6 ? '\\omega' : w0 > 0 ? `(\\omega - ${fmtNum(w0)})` : `(\\omega + ${fmtNum(-w0)})`;
           return {
             evalHz,
             diracsHz: [],
             discontinuityFreqsHz: [],
-            latexHz: `\\frac{${shiftHz || '1'}}{${aStr} - j 2\\pi f}`,
-            latexOmega: `\\frac{${shiftOm || '1'}}{${aStr} - j\\omega}`,
+            latexHz: `${preStr}\\frac{${shiftHz || '1'}}{${aStr} - j 2\\pi ${fShift}}`,
+            latexOmega: `${preStr}\\frac{${shiftOm || '1'}}{${aStr} - j ${wShift}}`,
           };
         }
       }
@@ -1196,8 +1202,13 @@ function matchMultiplicativeTerm(
       latexHz = `\\tfrac{1}{2}\\delta(f - ${f0Str}) + \\tfrac{1}{2}\\delta(f + ${f0Str})`;
       latexOmega = `\\pi\\,\\delta(\\omega - ${w0Str}) + \\pi\\,\\delta(\\omega + ${w0Str})`;
     } else if (m.kind === 'sin' && Math.abs(ph) < 1e-6) {
-      latexHz = `\\tfrac{1}{2j}\\delta(f - ${f0Str}) - \\tfrac{1}{2j}\\delta(f + ${f0Str})`;
-      latexOmega = `\\frac{\\pi}{j}\\delta(\\omega - ${w0Str}) - \\frac{\\pi}{j}\\delta(\\omega + ${w0Str})`;
+      if (f0 >= 0) {
+        latexHz = `\\tfrac{1}{2j}\\delta(f - ${f0Str}) - \\tfrac{1}{2j}\\delta(f + ${f0Str})`;
+        latexOmega = `\\frac{\\pi}{j}\\delta(\\omega - ${w0Str}) - \\frac{\\pi}{j}\\delta(\\omega + ${w0Str})`;
+      } else {
+        latexHz = `-\\tfrac{1}{2j}\\delta(f - ${f0Str}) + \\tfrac{1}{2j}\\delta(f + ${f0Str})`;
+        latexOmega = `-\\frac{\\pi}{j}\\delta(\\omega - ${w0Str}) + \\frac{\\pi}{j}\\delta(\\omega + ${w0Str})`;
+      }
     }
   } else if (modulators.length === 1 && baseFactors.length === 1) {
     const m = modulators[0];
@@ -1224,8 +1235,9 @@ function matchMultiplicativeTerm(
       const rightHz = atom.latexHz.replace(/\bf\b/g, `(f + ${f0Str})`);
       const leftOm = atom.latexOmega.replace(/\\omega/g, `(\\omega - ${w0Str})`);
       const rightOm = atom.latexOmega.replace(/\\omega/g, `(\\omega + ${w0Str})`);
-      latexHz = `\\tfrac{1}{2j}\\left[${leftHz} - ${rightHz}\\right]`;
-      latexOmega = `\\tfrac{1}{2j}\\left[${leftOm} - ${rightOm}\\right]`;
+      const sgnPrefix = m.f0 < 0 ? '-' : '';
+      latexHz = `${sgnPrefix}\\tfrac{1}{2j}\\left[${leftHz} - ${rightHz}\\right]`;
+      latexOmega = `${sgnPrefix}\\tfrac{1}{2j}\\left[${leftOm} - ${rightOm}\\right]`;
     }
   }
 
@@ -1484,7 +1496,14 @@ export function evaluateCtft(config: CtftConfig): CtftResult {
   const fStart = Math.min(config.fMin, config.fMax);
   const fEnd = Math.max(config.fMin, config.fMax);
 
-  if (tEnd <= tStart || fEnd <= fStart) {
+  if (
+    !Number.isFinite(tStart) ||
+    !Number.isFinite(tEnd) ||
+    !Number.isFinite(fStart) ||
+    !Number.isFinite(fEnd) ||
+    tEnd <= tStart ||
+    fEnd <= fStart
+  ) {
     return {
       config,
       tValues: [],
@@ -1509,12 +1528,13 @@ export function evaluateCtft(config: CtftConfig): CtftResult {
       nyquistHz: 0,
       isAliasedWarning: false,
       isTruncatedWarning: false,
-      warnings: [...warnings, 'Time and frequency bounds must satisfy max > min.'],
+      warnings: [...warnings, 'Time and frequency bounds must be finite with max > min.'],
       cappedSampleCount: false,
     };
   }
 
-  let nTime = Math.max(100, Math.floor(config.numSamples));
+  const rawNumSamples = Number.isFinite(config.numSamples) ? config.numSamples : 1000;
+  let nTime = Math.max(100, Math.floor(rawNumSamples));
   let cappedSampleCount = false;
   if (nTime > MAX_SAMPLES) {
     nTime = MAX_SAMPLES;
@@ -1566,7 +1586,8 @@ export function evaluateCtft(config: CtftConfig): CtftResult {
     timeRegularEnergy += 0.5 * (m0 + m1) * dt;
   }
 
-  const nFreq = Math.max(101, Math.min(1001, Math.floor(config.numFreqPoints ?? 501)));
+  const rawNumFreqPoints = Number.isFinite(config.numFreqPoints) ? config.numFreqPoints : 501;
+  const nFreq = Math.max(101, Math.min(1001, Math.floor(rawNumFreqPoints)));
   const df = (fEnd - fStart) / (nFreq - 1);
   const freqHzValues: number[] = new Array(nFreq);
   const freqValues: number[] = new Array(nFreq);
