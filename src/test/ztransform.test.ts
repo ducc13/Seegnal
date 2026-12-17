@@ -332,4 +332,38 @@ describe('Z-Transform Engine & ROC Identities', () => {
     expect(nanBounds.nValues.length).toBeGreaterThan(0);
     expect(nanBounds.hRe.every((v) => Number.isFinite(v))).toBe(true);
   });
+
+  it('computes implicit origin zeros and poles at z = 0 when converting negative powers z^-1 to positive z', () => {
+    // H(z) = 1 / (1 - 0.5 z^-1) = z / (z - 0.5) => pole at 0.5 AND 1 zero at z = 0
+    const singlePole = evaluateZTransform({
+      ...createDefaultZTransformConfig(),
+      gain: 1,
+      zeros: [],
+      poles: [{ id: 'p1', re: 0.5, im: 0, conjugatePair: false }],
+      rocMode: 'causal',
+    });
+    expect(singlePole.originZeroCount).toBe(1);
+    expect(singlePole.originPoleCount).toBe(0);
+
+    // H(z) = 1 + 0.5 z^-1 = (z + 0.5) / z => zero at -0.5 AND 1 pole at z = 0
+    const singleZero = evaluateZTransform({
+      ...createDefaultZTransformConfig(),
+      gain: 1,
+      zeros: [{ id: 'z1', re: -0.5, im: 0, conjugatePair: false }],
+      poles: [],
+      rocMode: 'causal',
+    });
+    expect(singleZero.originZeroCount).toBe(0);
+    expect(singleZero.originPoleCount).toBe(1);
+
+    // Balanced numerator & denominator degrees (1st-order lowpass): no origin poles or zeros
+    const balanced = evaluateZTransform(Z_PRESETS[0]);
+    expect(balanced.originZeroCount).toBe(0);
+    expect(balanced.originPoleCount).toBe(0);
+
+    // 4-point FIR moving avg (3 non-zero zeros, 0 non-zero poles) => 3 poles at z = 0
+    const fir = evaluateZTransform(Z_PRESETS.find((p) => p.id === 'fir-moving-avg')!);
+    expect(fir.originPoleCount).toBe(3);
+    expect(fir.originZeroCount).toBe(0);
+  });
 });

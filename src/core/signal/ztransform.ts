@@ -46,6 +46,10 @@ export interface ZTransformResult {
   isCausal: boolean;
   isBiboStable: boolean;
   isFir: boolean;
+  /** Implicit zeros at z = 0 arising when denominator degree in z^-1 exceeds numerator degree (max(0, N - M)) */
+  originZeroCount: number;
+  /** Implicit poles at z = 0 arising when numerator degree in z^-1 exceeds denominator degree (max(0, M - N)) */
+  originPoleCount: number;
   /** Distinct finite nonzero pole radii sorted ascending */
   uniquePoleRadii: number[];
   /** Unit-circle frequency evaluation over [-pi, pi] */
@@ -356,7 +360,10 @@ export function evaluateZTransform(config: ZTransformConfig): ZTransformResult {
   // Wait: a pole literally at p = 0 cancels or sits as a pure delay factor? In H(z) = prod(1 - z_i z^-1)/prod(1 - p_j z^-1),
   // a pole entry at p = 0 has (1 - 0*z^-1) = 1 (no pole at finite nonzero z; all poles are at 0 anyway!).
   // Warn cleanly if user placed a pole at exact origin z = 0 since (1 - 0 z^-1) = 1 adds no denominator pole!
+  const nonzeroZeros = expandedZeros.filter((z) => z.mag > 1e-6);
   const nonzeroPoles = expandedPoles.filter((p) => p.mag > 1e-6);
+  const originZeroCount = Math.max(0, nonzeroPoles.length - nonzeroZeros.length);
+  const originPoleCount = Math.max(0, nonzeroZeros.length - nonzeroPoles.length);
   if (nonzeroPoles.length < expandedPoles.length) {
     warnings.push(
       'Poles at z = 0 contribute trivial factor (1 − 0·z⁻¹) = 1 and shift causality rather than creating unstable modes.'
@@ -423,7 +430,7 @@ export function evaluateZTransform(config: ZTransformConfig): ZTransformResult {
   const rocLabel =
     rocOuter === Infinity
       ? rocInner === 0
-        ? expandedZeros.length === 0
+        ? nonzeroZeros.length === 0
           ? 'Entire z-plane'
           : '|z| > 0 (Entire z-plane except 0)'
         : `|z| > ${fmtR(rocInner)}`
@@ -653,6 +660,8 @@ export function evaluateZTransform(config: ZTransformConfig): ZTransformResult {
     isCausal,
     isBiboStable,
     isFir,
+    originZeroCount,
+    originPoleCount,
     uniquePoleRadii,
     omegaValues,
     freqMag,

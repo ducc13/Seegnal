@@ -244,7 +244,7 @@ export function ZTransformPage() {
   const fallbackMeta: SignalMetadata = {
     title: 'Bilateral Z-Transform & Region of Convergence',
     latex: String.raw`H(z) = \sum_{n=-\infty}^{\infty} h[n]\,z^{-n}, \qquad \text{BIBO stable} \iff \{|z| = 1\} \subset \text{ROC}`,
-    whatsHappening: `Evaluating ${result.expandedZeros.length} zeros and ${result.expandedPoles.length} poles with ROC ${result.rocLabel}. The system is currently ${result.isBiboStable ? 'BIBO stable' : 'unstable'}.`,
+    whatsHappening: `Evaluating ${result.expandedZeros.filter((z) => z.mag > 1e-6).length + result.originZeroCount} zeros (${result.originZeroCount} at z = 0) and ${result.expandedPoles.filter((p) => p.mag > 1e-6).length + result.originPoleCount} poles (${result.originPoleCount} at z = 0) with ROC ${result.rocLabel}. The system is currently ${result.isBiboStable ? 'BIBO stable' : 'unstable'}.`,
     why: 'Poles determine the outermost/innermost boundaries of the annular ROC. Only systems whose ROC encloses the unit circle |z| = 1 have a bounded impulse response and valid DTFT H(e^{jω̂}).',
     whatToNotice:
       'Compare switching ROC mode between Causal, Anti-Causal, and Two-Sided without moving a single pole—watch how the exact same algebra yields completely different time-domain responses!',

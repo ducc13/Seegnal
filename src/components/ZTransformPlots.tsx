@@ -558,13 +558,19 @@ export function ZTransformPlots({
                 <line x1="3" y1="3" x2="13" y2="13" stroke="var(--pen-output)" strokeWidth="2.2" />
                 <line x1="13" y1="3" x2="3" y2="13" stroke="var(--pen-output)" strokeWidth="2.2" />
               </svg>
-              <span>Pole ({result.expandedPoles.length})</span>
+              <span>
+                Pole ({result.expandedPoles.filter((p) => p.mag > 1e-6).length + result.originPoleCount}
+                {result.originPoleCount > 0 ? `, ${result.originPoleCount} at z=0` : ''})
+              </span>
             </span>
             <span className="legend-swatch-item">
               <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
                 <circle cx="8" cy="8" r="4.8" fill="none" stroke="var(--pen-input)" strokeWidth="2" />
               </svg>
-              <span>Zero ({result.expandedZeros.length})</span>
+              <span>
+                Zero ({result.expandedZeros.filter((z) => z.mag > 1e-6).length + result.originZeroCount}
+                {result.originZeroCount > 0 ? `, ${result.originZeroCount} at z=0` : ''})
+              </span>
             </span>
             <span className="legend-swatch-item">
               <svg width="16" height="10" viewBox="0 0 16 10" aria-hidden="true">
@@ -762,6 +768,68 @@ export function ZTransformPlots({
                 |z|=1
               </text>
 
+              {/* Implicit Origin Zeros / Poles at z = 0 from converting negative powers z^-1 to positive z */}
+              {result.originZeroCount > 0 && (
+                <g pointerEvents="none">
+                  <title>
+                    {`Implicit zero${result.originZeroCount > 1 ? 's' : ''} at z = 0 (×${result.originZeroCount}): denominator z⁻¹ order exceeds numerator order, creating z^${result.originZeroCount} in positive powers of z.`}
+                  </title>
+                  <circle
+                    cx={cx}
+                    cy={cy}
+                    r={6.5}
+                    fill="var(--paper-card)"
+                    stroke="var(--pen-input)"
+                    strokeWidth="2.2"
+                  />
+                  <text
+                    x={cx + 9}
+                    y={cy - 7}
+                    fill="var(--pen-input)"
+                    fontSize="10"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontWeight="600"
+                  >
+                    {result.originZeroCount > 1 ? `0 (×${result.originZeroCount})` : 'z=0'}
+                  </text>
+                </g>
+              )}
+              {result.originPoleCount > 0 && (
+                <g pointerEvents="none">
+                  <title>
+                    {`Implicit pole${result.originPoleCount > 1 ? 's' : ''} at z = 0 (×${result.originPoleCount}): numerator z⁻¹ order exceeds denominator order, creating z^−${result.originPoleCount} (factor 1/z^${result.originPoleCount}).`}
+                  </title>
+                  <line
+                    x1={cx - 5.5}
+                    y1={cy - 5.5}
+                    x2={cx + 5.5}
+                    y2={cy + 5.5}
+                    stroke="var(--pen-output)"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                  />
+                  <line
+                    x1={cx + 5.5}
+                    y1={cy - 5.5}
+                    x2={cx - 5.5}
+                    y2={cy + 5.5}
+                    stroke="var(--pen-output)"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                  />
+                  <text
+                    x={cx + 9}
+                    y={cy - 7}
+                    fill="var(--pen-output-text)"
+                    fontSize="10"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontWeight="600"
+                  >
+                    {result.originPoleCount > 1 ? `0 (×${result.originPoleCount})` : 'z=0'}
+                  </text>
+                </g>
+              )}
+
               {/* Zeros (○) */}
               {config.zeros.map((z) => {
                 const zx = toSvgX(z.re);
@@ -847,6 +915,28 @@ export function ZTransformPlots({
           <span className="mono tabular" style={{ fontSize: '0.8rem', color: 'var(--ink-secondary)' }}>
             {hoverInfo}
           </span>
+          {(result.originZeroCount > 0 || result.originPoleCount > 0) && (
+            <p
+              className="ui-sans"
+              style={{
+                margin: 0,
+                maxWidth: '460px',
+                textAlign: 'center',
+                fontSize: '0.82rem',
+                color: 'var(--ink-secondary)',
+              }}
+            >
+              <strong>Why at z = 0?</strong> Rewriting <code className="mono">H(z)</code> from negative powers{' '}
+              <code className="mono">z⁻¹</code> into positive powers of <code className="mono">z</code> multiplies by{' '}
+              <code className="mono">
+                z^{Math.max(result.originZeroCount, result.originPoleCount) + Math.min(result.expandedZeros.filter((z) => z.mag > 1e-6).length, result.expandedPoles.filter((p) => p.mag > 1e-6).length)}
+              </code>
+              :{' '}
+              {result.originZeroCount > 0
+                ? `${result.originZeroCount} excess denominator z⁻¹ term${result.originZeroCount > 1 ? 's' : ''} put z^${result.originZeroCount} in the numerator → ${result.originZeroCount} zero${result.originZeroCount > 1 ? 's' : ''} at z = 0.`
+                : `${result.originPoleCount} excess numerator z⁻¹ term${result.originPoleCount > 1 ? 's' : ''} put z^${result.originPoleCount} in the denominator → ${result.originPoleCount} pole${result.originPoleCount > 1 ? 's' : ''} at z = 0.`}
+            </p>
+          )}
         </div>
 
         <div className="signal-props-strip" aria-label="Z-transform ROC and stability telemetry">
