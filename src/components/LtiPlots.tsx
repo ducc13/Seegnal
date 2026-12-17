@@ -317,7 +317,7 @@ export function LtiPlots({ result, activeTab, onActiveTabChange }: LtiPlotsProps
                   }
             }
           >
-            {result.isLti ? 'Confirmed LTI System' : 'NOT LTI (fails Linearity or Time-Invariance)'}
+            {result.isLti ? 'Passed LTI Probe Tests' : 'NOT LTI (counterexample found)'}
           </span>
         </div>
 
@@ -369,10 +369,18 @@ export function LtiPlots({ result, activeTab, onActiveTabChange }: LtiPlotsProps
             );
           })}
         </div>
+
+        <p
+          className="ui-sans"
+          style={{ margin: '0.6rem 0 0', fontSize: '0.82rem', color: 'var(--ink-muted)' }}
+        >
+          Probe note: &ldquo;Passed tests&rdquo; means no violation was found on our finite test waveforms (not an
+          exhaustive algebraic proof); any failed test shows a failing counterexample below the plot.
+        </p>
       </section>
 
       {/* Fig. 1: Probe Test Comparison Plot */}
-      <figure className="notebook-figure" aria-label={`Interactive ${prop.label} verification plot`}>
+      <figure className="notebook-figure" aria-label={`Interactive ${prop.label} probe test plot`}>
         <div className="legend-strip">
           <div className="legend-items">
             <span className="legend-swatch-item">
@@ -444,10 +452,21 @@ export function LtiPlots({ result, activeTab, onActiveTabChange }: LtiPlotsProps
         </div>
 
         {hasValid && (
-          <div className="signal-props-strip">
+          <div
+            className="signal-props-strip"
+            style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '0.35rem' }}
+          >
             <span className="ui-sans" style={{ fontSize: '0.9rem', color: 'var(--ink)' }}>
               <strong>{prop.verdict}:</strong> {prop.detail}
             </span>
+            {prop.counterExample && (
+              <span
+                className="ui-sans"
+                style={{ fontSize: '0.88rem', color: 'var(--pen-output-text)' }}
+              >
+                <strong>Counterexample:</strong> {prop.counterExample}
+              </span>
+            )}
           </div>
         )}
 
@@ -456,7 +475,7 @@ export function LtiPlots({ result, activeTab, onActiveTabChange }: LtiPlotsProps
             noteKey={`${activeTab}-${prop.passed}`}
             text={
               prop.passed
-                ? `two curves match — ${prop.label.toLowerCase()} holds on probes!`
+                ? `two curves match — passed our ${prop.label.toLowerCase()} tests (not a proof)`
                 : `curves separate cleanly — counterexample disproves ${prop.label.toLowerCase()}!`
             }
             direction="up-left"
@@ -464,8 +483,8 @@ export function LtiPlots({ result, activeTab, onActiveTabChange }: LtiPlotsProps
         </div>
 
         <figcaption className="figure-caption">
-          <strong>Fig. 1:</strong> Automated numerical counterexample / probe test for{' '}
-          <strong>{prop.label}</strong> (empirical finite-domain verification).
+          <strong>Fig. 1:</strong> Automated numerical probe test on sample inputs for{' '}
+          <strong>{prop.label}</strong> (empirical counterexample check, not a symbolic proof).
         </figcaption>
       </figure>
     </div>

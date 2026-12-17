@@ -31,6 +31,7 @@ export interface PropertyCheckResult {
   passed: boolean;
   verdict: string;
   detail: string;
+  counterExample?: string;
   coords: number[];
   seriesALabel: string;
   seriesA: number[];
@@ -449,12 +450,19 @@ export function evaluateLtiSystem(config: LtiSystemConfig): LtiEvaluationResult 
   const zeroDiff = maxArrayDiff(yZero, yZero.map(() => 0));
   const linearityPassed = linDiff.maxDiff < 1e-4 && zeroDiff.maxDiff < 1e-4;
 
+  const coordVar = domain === 'ct' ? 't' : 'n';
+  const fmtCoord = (v: number) => (domain === 'ct' ? Number(v.toFixed(2)).toString() : Math.round(v).toString());
+  const fmtVal = (v: number) => (Number.isFinite(v) ? Number(v.toFixed(3)).toString() : String(v));
+
   // Also show scaling check if additive constant tripped zero-input
   const linearityDetail = linearityPassed
-    ? 'Superposition & zero-input scaling match T{αx₁ + βx₂} = αT{x₁} + βT{x₂} across probe waveforms.'
+    ? 'Passed our superposition and zero-input probe tests (T{αx₁ + βx₂} ≈ αT{x₁} + βT{x₂} across test waveforms).'
+    : 'Failed linearity probe test: superposition or zero-input additivity did not hold.';
+  const linearityCounterExample = linearityPassed
+    ? undefined
     : zeroDiff.maxDiff >= 1e-4
-      ? `Zero input produced non-zero output (|T{0}| = ${zeroDiff.maxDiff.toFixed(3)}), violating additivity/homogeneity.`
-      : `T{αx₁ + βx₂} diverges from αT{x₁} + βT{x₂} by up to ${Number.isFinite(linDiff.maxDiff) ? linDiff.maxDiff.toFixed(3) : '∞'}.`;
+      ? `Zero input x ≡ 0 gave T{0}(${coordVar} = ${fmtCoord(coords[zeroDiff.worstCoordIdx])}) = ${fmtVal(yZero[zeroDiff.worstCoordIdx])} ≠ 0.`
+      : `For α = ${alpha}, β = ${beta} at ${coordVar} = ${fmtCoord(coords[linDiff.worstCoordIdx])}: T{αx₁ + βx₂} = ${fmtVal(yComb[linDiff.worstCoordIdx])} ≠ αT{x₁} + βT{x₂} = ${fmtVal(yLin[linDiff.worstCoordIdx])}.`;
 
   // ---- 2. Time-Invariance: T{x(. - s)} == y(. - s) ----
   const shift = domain === 'ct' ? config.shiftAmount || 2 : Math.round(config.shiftAmount || 3);
@@ -473,6 +481,9 @@ export function evaluateLtiSystem(config: LtiSystemConfig): LtiEvaluationResult 
   const zeroIn = () => 0;
   let maxCausalLeak = 0;
   let leakCenter = 0;
+  let leakEps = domain === 'ct' ? 1e-3 : 1;
+  let leakBaseVal = 0;
+  let leakPertVal = 0;
   const causalEpsList = domain === 'ct' ? [1e-3, 0.05] : [1];
   for (const cStar of cTests) {
     const baseOut = compiled.evaluate(cStar, zeroIn, makeAccumulator(domain, zeroIn));
@@ -489,6 +500,9 @@ export function evaluateLtiSystem(config: LtiSystemConfig): LtiEvaluationResult 
         if (diff > maxCausalLeak) {
           maxCausalLeak = diff;
           leakCenter = cStar;
+          leakEps = eps;
+          leakBaseVal = baseOut;
+          leakPertVal = pertOut;
         }
       }
     }
@@ -502,6 +516,9 @@ export function evaluateLtiSystem(config: LtiSystemConfig): LtiEvaluationResult 
 
   // ---- 4. Memorylessness: changing input away from c* (past or future) must NOT alter y(c*) ----
   let maxMemoryLeak = 0;
+  let memLeakCenter = 0;
+  let memPointVal = 0;
+  let memAwayVal = 0;
   for (const cStar of cTests) {
     const memEps = domain === 'ct' ? 1e-4 : 0.4;
     const pointOnly = (u: number) => (Math.abs(u - cStar) <= memEps ? 0.7 : 0);
@@ -515,7 +532,12 @@ export function evaluateLtiSystem(config: LtiSystemConfig): LtiEvaluationResult 
       const diff = Number.isFinite(pointOut) && Number.isFinite(awayOut)
         ? Math.abs(awayOut - pointOut)
         : Number.isFinite(pointOut) === Number.isFinite(awayOut) ? 0 : Infinity;
-      if (diff > maxMemoryLeak) maxMemoryLeak = diff;
+      if (diff > maxMemoryLeak) {
+        maxMemoryLeak = diff;
+        memLeakCenter = cStar;
+        memPointVal = pointOut;
+        memAwayVal = awayOut;
+      }
     }
   }
   const memorylessPassed = maxMemoryLeak < 1e-4;
@@ -539,6 +561,9 @@ export function evaluateLtiSystem(config: LtiSystemConfig): LtiEvaluationResult 
 
   const checkGrowthOrNan = (arr: number[]) => {
     let hasNan = false;
+    let nanIdx = 0;
+    let worstIdx = 0;
+    let worstAbs = 0;
     let firstQuarterMax = 0;
     let secondQuarterMax = 0;
     let thirdQuarterMax = 0;
@@ -548,7 +573,12 @@ export function evaluateLtiSystem(config: LtiSystemConfig): LtiEvaluationResult 
       const v = Math.abs(arr[i]);
       if (!Number.isFinite(v) || v > 1e6) {
         hasNan = true;
+        nanIdx = i;
         break;
+      }
+      if (v > worstAbs) {
+        worstAbs = v;
+        worstIdx = i;
       }
       if (i > 2 && i < q + 5) firstQuarterMax = Math.max(firstQuarterMax, v);
       else if (i >= q && i < 2 * q) secondQuarterMax = Math.max(secondQuarterMax, v);
@@ -561,7 +591,7 @@ export function evaluateLtiSystem(config: LtiSystemConfig): LtiEvaluationResult 
       lastQuarterMax > 1e-3;
     const unboundedGrowth =
       lastQuarterMax > firstQuarterMax * 2.4 && (lastQuarterMax > 15 || sustainedGrowth);
-    return { hasNan, unboundedGrowth, maxSeen: Math.max(firstQuarterMax, lastQuarterMax) };
+    return { hasNan, nanIdx, worstIdx, unboundedGrowth, maxSeen: Math.max(firstQuarterMax, lastQuarterMax) };
   };
 
   const g1 = checkGrowthOrNan(sConst);
@@ -569,6 +599,18 @@ export function evaluateLtiSystem(config: LtiSystemConfig): LtiEvaluationResult 
   const g3 = checkGrowthOrNan(sCross);
   const stabilityPassed =
     !g1.hasNan && !g1.unboundedGrowth && !g2.hasNan && !g2.unboundedGrowth && !g3.hasNan && !g3.unboundedGrowth;
+
+  const failingStability = [
+    { label: 'step x ≡ 1', stats: g1, arr: sConst },
+    { label: 'cos(0.7·' + coordVar + ')', stats: g2, arr: sOsc },
+    { label: 'sin(0.5·' + coordVar + ')', stats: g3, arr: sCross },
+  ].find((item) => item.stats.hasNan || item.stats.unboundedGrowth);
+
+  const stabilityCounterExample = !failingStability
+    ? undefined
+    : failingStability.stats.hasNan
+      ? `Bounded probe ${failingStability.label} (|x| ≤ 1) hit NaN/±∞ or exceeded 10⁶ at ${coordVar} = ${fmtCoord(stabCoords[failingStability.stats.nanIdx])}.`
+      : `Bounded probe ${failingStability.label} (|x| ≤ 1) grew without settling, reaching |y(${fmtCoord(stabCoords[failingStability.stats.worstIdx])})| = ${fmtVal(Math.abs(failingStability.arr[failingStability.stats.worstIdx]))}.`;
 
   const isLti = linearityPassed && tiPassed;
 
@@ -580,8 +622,9 @@ export function evaluateLtiSystem(config: LtiSystemConfig): LtiEvaluationResult 
         key: 'linearity',
         label: 'Linearity',
         passed: linearityPassed,
-        verdict: linearityPassed ? 'Linear' : 'Nonlinear',
+        verdict: linearityPassed ? 'Passed tests (Linear)' : 'Failed: Nonlinear',
         detail: linearityDetail,
+        counterExample: linearityCounterExample,
         coords,
         seriesALabel: 'T{αx₁ + βx₂}',
         seriesA: yComb,
@@ -592,10 +635,13 @@ export function evaluateLtiSystem(config: LtiSystemConfig): LtiEvaluationResult 
         key: 'time-invariance',
         label: 'Time-Invariance',
         passed: tiPassed,
-        verdict: tiPassed ? 'Time-Invariant' : 'Time-Varying',
+        verdict: tiPassed ? 'Passed tests (TI)' : 'Failed: Time-Varying',
         detail: tiPassed
-          ? `Shifting the input by ${shift} shifts the output identically by ${shift} (max diff ≈ ${tiDiff.maxDiff.toExponential(1)}).`
-          : `Shifting input by ${shift} produces T{x(· − ${shift})} ≠ y(· − ${shift}) (mismatch ${Number.isFinite(tiDiff.maxDiff) ? tiDiff.maxDiff.toFixed(3) : '∞'}).`,
+          ? `Passed our time-shift test for s = ${shift} (max probe diff ≈ ${tiDiff.maxDiff.toExponential(1)}).`
+          : `Failed time-shift probe test for shift s = ${shift}.`,
+        counterExample: tiPassed
+          ? undefined
+          : `At ${coordVar} = ${fmtCoord(coords[tiDiff.worstCoordIdx])}, T{x(· − ${shift})} = ${fmtVal(yShiftedIn[tiDiff.worstCoordIdx])} ≠ y(· − ${shift}) = ${fmtVal(yShiftedOut[tiDiff.worstCoordIdx])}.`,
         coords,
         seriesALabel: `T{x(· − ${shift})}`,
         seriesA: yShiftedIn,
@@ -606,10 +652,13 @@ export function evaluateLtiSystem(config: LtiSystemConfig): LtiEvaluationResult 
         key: 'causality',
         label: 'Causality',
         passed: causalPassed,
-        verdict: causalPassed ? 'Causal' : 'Non-Causal',
+        verdict: causalPassed ? 'Passed tests (Causal)' : 'Failed: Non-Causal',
         detail: causalPassed
-          ? `No future input dependency detected; unit step turning on at ${turnOn} leaves outputs before ${turnOn} untouched.`
-          : `Detected future-input dependency: perturbing future samples shifted y(${leakCenter}) by ${Number.isFinite(maxCausalLeak) ? maxCausalLeak.toFixed(3) : '∞'} before the step arrived.`,
+          ? `Passed our future-perturbation probe tests across ${cTests.join(', ')}; step turning on at ${turnOn} left prior outputs untouched.`
+          : 'Failed causality probe test: future input perturbations altered present output.',
+        counterExample: causalPassed
+          ? undefined
+          : `Perturbing future input (${coordVar} ≥ ${fmtCoord(leakCenter + leakEps)}) shifted y(${fmtCoord(leakCenter)}) from ${fmtVal(leakBaseVal)} to ${fmtVal(leakPertVal)} (diff = ${fmtVal(maxCausalLeak)}).`,
         coords,
         seriesALabel: 'T{u}',
         seriesA: causalResp,
@@ -621,10 +670,13 @@ export function evaluateLtiSystem(config: LtiSystemConfig): LtiEvaluationResult 
         key: 'memory',
         label: 'Memory',
         passed: memorylessPassed,
-        verdict: memorylessPassed ? 'Memoryless' : 'Has Memory',
+        verdict: memorylessPassed ? 'Passed tests (Memoryless)' : 'Has Memory (test diff)',
         detail: memorylessPassed
-          ? 'Output depends strictly on the input sample at the exact current coordinate.'
-          : 'Output depends on past/future inputs away from the current coordinate (e.g. delays, differences, or accumulation).',
+          ? 'Passed our off-sample perturbation probes: only the present coordinate affected y.'
+          : 'Failed memorylessness probe: output depends on past and/or future inputs away from the current coordinate.',
+        counterExample: memorylessPassed
+          ? undefined
+          : `Changing input away from ${coordVar} = ${fmtCoord(memLeakCenter)} shifted y(${fmtCoord(memLeakCenter)}) from ${fmtVal(memPointVal)} to ${fmtVal(memAwayVal)}.`,
         coords,
         seriesALabel: 'Response to impulse at 0',
         seriesA: memResp,
@@ -635,12 +687,11 @@ export function evaluateLtiSystem(config: LtiSystemConfig): LtiEvaluationResult 
         key: 'stability',
         label: 'BIBO Stability',
         passed: stabilityPassed,
-        verdict: stabilityPassed ? 'BIBO Stable' : 'Unstable',
+        verdict: stabilityPassed ? 'Passed tests (BIBO Stable)' : 'Failed: Unstable',
         detail: stabilityPassed
-          ? 'All bounded probe inputs (|x| ≤ 1) across extended horizon produced bounded outputs.'
-          : g1.hasNan || g2.hasNan || g3.hasNan
-            ? 'Bounded inputs hit division by zero / singularity (NaN or ±∞)!'
-            : 'Bounded constant/oscillating input caused output amplitude to grow unboundedly over horizon!',
+          ? 'Passed our bounded-input horizon probes (|x| ≤ 1 stayed bounded across tested signals).'
+          : 'Failed BIBO stability probe test.',
+        counterExample: stabilityCounterExample,
         coords: stabCoords,
         seriesALabel: 'y from bounded step x ≡ 1',
         seriesA: sConst,

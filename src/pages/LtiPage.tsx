@@ -239,7 +239,7 @@ export function LtiPage() {
       <div className="lab-header-row">
         <h1 className="lab-title">LTI Systems Lab</h1>
         <span className="lab-subtitle">
-          Enter any continuous or discrete system rule and test linearity, time-invariance, causality, memory, and BIBO stability live.
+          Enter any continuous or discrete system rule and run numerical probe tests for linearity, time-invariance, causality, memory, and BIBO stability.
         </span>
       </div>
 

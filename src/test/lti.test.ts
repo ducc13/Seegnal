@@ -183,4 +183,23 @@ describe('LTI System Property Tester', () => {
     expect(sincSys.properties['time-invariance'].passed).toBe(true);
     expect(sincSys.properties.memory.passed).toBe(true);
   });
+
+  it('words passing results as probe tests (not proofs) and supplies concrete counterexamples on failure', () => {
+    const ma = evaluateLtiSystem(LTI_PRESETS.find((p) => p.id === 'moving-avg')!);
+    expect(ma.properties.linearity.verdict).toMatch(/passed tests/i);
+    expect(ma.properties.linearity.counterExample).toBeUndefined();
+    expect(ma.properties.memory.passed).toBe(false);
+    expect(ma.properties.memory.counterExample).toMatch(/y\(/);
+
+    const aff = evaluateLtiSystem(LTI_PRESETS.find((p) => p.id === 'affine-offset')!);
+    expect(aff.properties.linearity.passed).toBe(false);
+    expect(aff.properties.linearity.counterExample).toMatch(/T\{0\}/);
+
+    const scaler = evaluateLtiSystem(LTI_PRESETS.find((p) => p.id === 'time-scaler')!);
+    expect(scaler.properties['time-invariance'].counterExample).toBeDefined();
+    expect(scaler.properties.causality.counterExample).toMatch(/future/i);
+
+    const acc = evaluateLtiSystem(LTI_PRESETS.find((p) => p.id === 'accumulator')!);
+    expect(acc.properties.stability.counterExample).toMatch(/bounded|probe/i);
+  });
 });
