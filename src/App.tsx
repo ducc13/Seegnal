@@ -136,6 +136,7 @@ const DftPage = lazyNamed(() => import('./pages/DftPage'), 'DftPage');
 const SamplingPage = lazyNamed(() => import('./pages/SamplingPage'), 'SamplingPage');
 const ZTransformPage = lazyNamed(() => import('./pages/ZTransformPage'), 'ZTransformPage');
 const LaplacePage = lazyNamed(() => import('./pages/LaplacePage'), 'LaplacePage');
+const BodePage = lazyNamed(() => import('./pages/BodePage'), 'BodePage');
 
 function RouteFallback() {
   return (
@@ -195,6 +196,7 @@ export function App() {
                   <Route path="/lab/sampling" element={<SamplingPage />} />
                   <Route path="/lab/z-transform" element={<ZTransformPage />} />
                   <Route path="/lab/laplace" element={<LaplacePage />} />
+                  <Route path="/lab/bode" element={<BodePage />} />
 
                   {/* Legacy module route redirects */}
                   <Route path="/signals" element={<LegacyLabRedirect target="/lab/signals" />} />
@@ -207,6 +209,7 @@ export function App() {
                   <Route path="/sampling" element={<LegacyLabRedirect target="/lab/sampling" />} />
                   <Route path="/z-transform" element={<LegacyLabRedirect target="/lab/z-transform" />} />
                   <Route path="/laplace" element={<LegacyLabRedirect target="/lab/laplace" />} />
+                  <Route path="/bode" element={<LegacyLabRedirect target="/lab/bode" />} />
 
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>

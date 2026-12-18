@@ -14,4 +14,10 @@ describe('Syllabus module registry & coming-soon placeholders', () => {
     expect(laplace).toBeDefined();
     expect(laplace?.active).toBe(false);
   });
+
+  it('registers Frequency Response / Bode Plots as an upcoming coming-soon module', () => {
+    const bode = SYLLABUS_MODULES.find((m) => m.path === '/lab/bode');
+    expect(bode).toBeDefined();
+    expect(bode?.active).toBe(false);
+  });
 });

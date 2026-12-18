@@ -72,4 +72,10 @@ export const SYLLABUS_MODULES: SyllabusModule[] = [
     active: false,
     summary: 'Place continuous-time poles and zeros on s = σ + jω, inspect ROC strips, and connect to CTFT.',
   },
+  {
+    path: '/lab/bode',
+    label: 'Bode / Freq Resp.',
+    active: false,
+    summary: 'Plot log-frequency dB magnitude, unwrapped phase, straight-line asymptotes, and corners.',
+  },
 ];
