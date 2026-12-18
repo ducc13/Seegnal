@@ -2,80 +2,13 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Layers, Moon, Sun } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
+import { SYLLABUS_MODULES, type SyllabusModule } from '../core/modules';
 import { useHorizontalScroll } from '../hooks/useHorizontalScroll';
 
 export const GITHUB_REPO_URL = 'https://github.com/ducc13/sinepad';
 export const LICENSE_URL = 'https://github.com/ducc13/sinepad/blob/main/LICENSE';
 
-export interface SyllabusModule {
-  path: string;
-  label: string;
-  active: boolean;
-  summary: string;
-}
-
-export const SYLLABUS_MODULES: SyllabusModule[] = [
-  {
-    path: '/lab',
-    label: 'Signal Playground',
-    active: true,
-    summary: 'Type any CT or DT expression, scrub parameters, transform, combine, and export.',
-  },
-  {
-    path: '/lab/signals',
-    label: 'CT / DT Signals',
-    active: true,
-    summary: 'Elementary signals, even/odd decomposition, energy vs. power, and time transformations.',
-  },
-  {
-    path: '/lab/lti',
-    label: 'LTI Systems',
-    active: true,
-    summary: 'Test linearity, time-invariance, causality, and BIBO stability interactively.',
-  },
-  {
-    path: '/lab/convolution',
-    label: 'Convolution',
-    active: true,
-    summary: 'Step-by-step animated flip, shift, multiply, and integrate/sum.',
-  },
-  {
-    path: '/lab/fourier-series',
-    label: 'Fourier Series',
-    active: true,
-    summary: 'Synthesize periodic signals harmonic by harmonic and inspect Gibbs phenomenon.',
-  },
-  {
-    path: '/lab/ctft',
-    label: 'CTFT',
-    active: true,
-    summary: 'Compare analytic Fourier transform pairs with finite-window approximations.',
-  },
-  {
-    path: '/lab/dtft',
-    label: 'DTFT',
-    active: true,
-    summary: 'Explore 2π-periodic continuous frequency spectra of discrete sequences.',
-  },
-  {
-    path: '/lab/dft',
-    label: 'DFT / FFT',
-    active: true,
-    summary: 'See why FFT output is not the CTFT: spectral leakage, zero-padding, and windows.',
-  },
-  {
-    path: '/lab/sampling',
-    label: 'Sampling',
-    active: true,
-    summary: 'Sample continuous signals above and below Nyquist and observe aliasing live.',
-  },
-  {
-    path: '/lab/z-transform',
-    label: 'Z-Transform',
-    active: true,
-    summary: 'Drag poles and zeros on the z-plane and watch stability and response change.',
-  },
-];
+export { SYLLABUS_MODULES, type SyllabusModule };
 
 function HandDrawnSineMark() {
   return (

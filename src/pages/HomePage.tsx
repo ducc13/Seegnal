@@ -135,6 +135,39 @@ export function HomePage() {
                 </span>
               </Link>
             ))}
+
+            {SYLLABUS_MODULES.some((m) => !m.active) && (
+              <div className="syllabus-grid">
+                {SYLLABUS_MODULES.filter((m) => !m.active).map((mod, idx) => (
+                  <Link key={mod.path} to={mod.path} className="syllabus-row">
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', marginBottom: '0.3rem', flexWrap: 'wrap' }}>
+                        <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--pen-input)', fontWeight: 600 }}>
+                          § {String(SYLLABUS_MODULES.filter((m) => m.active).length + idx).padStart(2, '0')}
+                        </span>
+                        <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600 }}>{mod.label}</h3>
+                        <span className="soon-badge">coming soon</span>
+                      </div>
+                      <p style={{ margin: 0, fontSize: '0.96rem', color: 'var(--ink-secondary)' }}>{mod.summary}</p>
+                    </div>
+                    <span
+                      className="ui-sans"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.35rem',
+                        fontSize: '0.9rem',
+                        fontWeight: 600,
+                        color: 'var(--ink-muted)',
+                      }}
+                    >
+                      Preview roadmap
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </section>
